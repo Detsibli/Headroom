@@ -9,6 +9,7 @@ state file, $HEADROOM_FAKE_AUDIO:
      "inputs": [{"index", "sink", "volume", "properties", "generated"}],
      "next": 100,                 # next free index
      "fail_restart": false,       # systemctl restart fails
+     "crash_restart": false,      # the shell running systemctl is killed
      "log": [["pactl", ...], ["systemctl", ...]]}
 
 Restarting filter-chain.service reads the configs in
@@ -19,6 +20,7 @@ the nodes new indexes, like the real thing.
 import fcntl
 import json
 import os
+import signal
 import re
 import sys
 import time
@@ -202,6 +204,11 @@ def systemctl(args):
         if not words or words[-1] != "filter-chain.service":
             return fail("fake systemctl: unsupported %s" % args)
         if words[0] == "restart":
+            if state.get("crash_restart"):
+                # The shell that runs systemctl for Headroom dies
+                state["log"].append(["crash"])
+                os.kill(os.getppid(), signal.SIGKILL)
+                return 1
             if state.get("fail_restart"):
                 return fail("Failed to restart filter-chain.service: Unit filter-chain.service not found.")
             state["restarts"] = state.get("restarts", 0) + 1

@@ -2,6 +2,8 @@
 
 #include <KLocalizedString>
 
+#include <QTimer>
+
 using namespace Qt::Literals::StringLiterals;
 
 ProcessQueue::ProcessQueue(QObject *parent)
@@ -50,13 +52,17 @@ void ProcessQueue::start()
         });
 
         connect(p_process, &QProcess::finished, this, [=](int exitCode, QProcess::ExitStatus exitStatus) {
-            if (exitStatus != QProcess::QProcess::NormalExit) {
-                auto error = QString::fromUtf8(p_process->readAllStandardError());
-                if (!error.isEmpty()) {
-                    error = i18nc("@info:shell", "headsetcontrol exit with code %1: %2.", exitCode, error);
-                } else {
-                    error = i18nc("@info:shell", "headsetcontrol exit with code %1.", exitCode);
-                }
+            const QString details = QString::fromUtf8(p_process->readAllStandardError()).trimmed();
+            QString error;
+            if (exitStatus != QProcess::NormalExit) {
+                error = details.isEmpty() ? i18nc("@info:shell", "headsetcontrol crashed.") : i18nc("@info:shell", "headsetcontrol crashed: %1", details);
+            } else if (exitCode != 0 && m_outputData.trimmed().isEmpty()) {
+                // With no headset it exits with 1 too, but still prints its findings:
+                // only a run that printed nothing failed
+                error = details.isEmpty() ? i18nc("@info:shell", "headsetcontrol exit with code %1.", exitCode)
+                                          : i18nc("@info:shell", "headsetcontrol exit with code %1: %2", exitCode, details);
+            }
+            if (!error.isEmpty()) {
                 qWarning().noquote() << error;
                 Q_EMIT errorOccurred(error);
                 Q_EMIT outputReady({});
@@ -68,11 +74,14 @@ void ProcessQueue::start()
         });
 
         connect(p_process, &QProcess::errorOccurred, this, [=](QProcess::ProcessError error) {
-            Q_UNUSED(error)
+            // A crash, or a run that ended badly, is reported once it has finished
+            if (error != QProcess::FailedToStart)
+                return;
             auto errorStr = i18nc("@info:shell", "headsetcontrol process error: %1.", p_process->errorString());
             qWarning().noquote() << errorStr;
             Q_EMIT errorOccurred(errorStr);
             Q_EMIT outputReady({});
+            p_process->deleteLater();
         });
 
         connect(p_process, &QProcess::destroyed, this, [=]() {
@@ -92,6 +101,14 @@ void ProcessQueue::stop()
 {
     auto children = findChildren<QProcess *>();
     for (const auto &child : std::as_const(children)) {
+        if (child->state() == QProcess::NotRunning)
+            continue;
+        // A run that's stopped isn't a crash, and has nothing to report
+        // Nor does it hold up the next run: it leaves the queue and cleans up after itself
+        disconnect(child, nullptr, this, nullptr);
+        child->setParent(nullptr);
+        connect(child, &QProcess::finished, child, &QObject::deleteLater);
+        QTimer::singleShot(2000, child, &QProcess::kill);
         child->terminate();
     }
     setRunning(false);

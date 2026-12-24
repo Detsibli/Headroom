@@ -464,6 +464,13 @@ void FakeAudio::setFailRestart(bool fail)
     });
 }
 
+void FakeAudio::setCrashRestart(bool crash)
+{
+    modifyAudio([&](QJsonObject &s) {
+        s[u"crash_restart"_s] = crash;
+    });
+}
+
 int FakeAudio::restarts()
 {
     return state().value(u"restarts"_s).toInt();

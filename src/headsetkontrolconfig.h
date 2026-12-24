@@ -31,7 +31,6 @@ private Q_SLOTS:
 
 private:
     QTimer m_timer;
-    bool m_startMinimized;
 };
 
 #endif // CONFIG_H

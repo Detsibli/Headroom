@@ -20,6 +20,8 @@
 #include <QStandardPaths>
 #include <QTemporaryDir>
 #include <QTimer>
+
+#include <memory>
 #include <qapplicationstatic.h>
 
 #include <K7Zip>
@@ -509,7 +511,10 @@ void VirtualSurround::startRestart()
     auto process = new QProcess(this);
     process->setProcessChannelMode(QProcess::MergedChannels);
 
-    auto finish = [this, process](bool ok, const QString &error) {
+    // A crash reports both an error and the end: only the first counts
+    auto finish = [this, process, finished = std::make_shared<bool>(false)](bool ok, const QString &error) {
+        if (std::exchange(*finished, true))
+            return;
         process->deleteLater();
         if (!ok)
             Q_EMIT errorOccurred(error);

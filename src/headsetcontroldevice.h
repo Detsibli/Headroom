@@ -176,7 +176,7 @@ private:
     void writePictureSetting(const QString &value);
     void removePictureFile();
 
-    Status m_status;
+    Status m_status = Failure;
     QString m_device;
     QString m_vendor;
     QString m_product;
@@ -187,7 +187,7 @@ private:
     HeadsetControlDeviceBattery *m_battery;
     DeviceSurround *m_surround;
     DeviceWheel *m_wheel;
-    int m_chatMix;
+    int m_chatMix = 0;
     bool m_wasAsleep = false;
 
     Capabilities m_capabilities;

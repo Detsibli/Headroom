@@ -167,8 +167,11 @@ private Q_SLOTS:
     void turningOffGivesTheDefaultBackToTheHeadset()
     {
         m_surround->setMakeDefault(true);
+        QSignalSpy turnedOn(m_surround, &DeviceSurround::infoMessage);
         m_surround->setEnabled(true);
-        QTRY_COMPARE(FakeAudio::defaultSink(), SurroundSink);
+        // Done once it says so: that comes after pactl has made it the default
+        QTRY_COMPARE(turnedOn.count(), 1);
+        QCOMPARE(FakeAudio::defaultSink(), SurroundSink);
         QTRY_VERIFY(idle());
 
         QSignalSpy info(m_surround, &DeviceSurround::infoMessage);
@@ -258,6 +261,28 @@ private Q_SLOTS:
         QCOMPARE(info.count(), 0);
         QCOMPARE(FakeAudio::defaultSink(), QString::fromLatin1(FakeAudio::SpeakerSink));
         FakeAudio::setFailRestart(false);
+    }
+
+    void aCrashedRestartAnswersOnce()
+    {
+        // Each request is answered once, and one asked for meanwhile still runs
+        FakeAudio::setCrashRestart(true);
+        int first = 0, second = 0, secondOk = 0;
+        VirtualSurround::instance()->requestRestart([&](bool) {
+            ++first;
+            FakeAudio::setCrashRestart(false);
+        });
+        VirtualSurround::instance()->requestRestart([&](bool ok) {
+            ++second;
+            secondOk += ok;
+        });
+        QTRY_COMPARE(second, 1);
+        QTRY_VERIFY(!VirtualSurround::instance()->busy());
+        QTest::qWait(500);
+        QCOMPARE(first, 1);
+        QCOMPARE(second, 1);
+        QCOMPARE(secondOk, 1);
+        QCOMPARE(FakeAudio::restarts(), 1);
     }
 
     void restartsRequestedTogetherAreAllAnswered()

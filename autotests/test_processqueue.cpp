@@ -62,6 +62,46 @@ private Q_SLOTS:
         QTRY_VERIFY(errors.count() >= 1);
     }
 
+    void aFailedRun()
+    {
+        // A run that printed nothing and exited badly says why
+        ProcessQueue queue;
+        QSignalSpy errors(&queue, &ProcessQueue::errorOccurred);
+        QSignalSpy output(&queue, &ProcessQueue::outputReady);
+        queue.addProcess(u"sh"_s, {u"-c"_s, u"echo 'hid error' >&2; exit 2"_s});
+        queue.start();
+        QTRY_COMPARE(output.count(), 1);
+        QCOMPARE(errors.count(), 1);
+        QVERIFY2(errors.first().first().toString().contains(u"hid error"_s), qPrintable(errors.first().first().toString()));
+        QTRY_VERIFY(!queue.isRunning());
+    }
+
+    void noHeadsetIsNoError()
+    {
+        // HeadsetControl exits with 1 when it finds no headset, but still prints its findings
+        ProcessQueue queue;
+        QSignalSpy errors(&queue, &ProcessQueue::errorOccurred);
+        QSignalSpy output(&queue, &ProcessQueue::outputReady);
+        queue.addProcess(u"sh"_s, {u"-c"_s, u"echo '{\"device_count\": 0}'; exit 1"_s});
+        queue.start();
+        QTRY_COMPARE(output.count(), 1);
+        QCOMPARE(errors.count(), 0);
+        QVERIFY(!output.first().first().toByteArray().isEmpty());
+    }
+
+    void aCrashIsReportedOnce()
+    {
+        ProcessQueue queue;
+        QSignalSpy errors(&queue, &ProcessQueue::errorOccurred);
+        QSignalSpy output(&queue, &ProcessQueue::outputReady);
+        queue.addProcess(u"sh"_s, {u"-c"_s, u"kill -KILL $$"_s});
+        queue.start();
+        QTRY_COMPARE(output.count(), 1);
+        QTest::qWait(300);
+        QCOMPARE(errors.count(), 1);
+        QCOMPARE(output.count(), 1);
+    }
+
     void stopEndsWhatIsRunning()
     {
         ProcessQueue queue;
@@ -71,6 +111,22 @@ private Q_SLOTS:
         queue.stop();
         QVERIFY(!queue.isRunning());
         QTRY_COMPARE(queue.runningProcess(), 0);
+    }
+
+    void stoppingIsNoError()
+    {
+        // Pausing updates mid-run reports nothing: no crash, no empty findings
+        ProcessQueue queue;
+        QSignalSpy errors(&queue, &ProcessQueue::errorOccurred);
+        QSignalSpy output(&queue, &ProcessQueue::outputReady);
+        queue.addProcess(u"sleep"_s, {u"5"_s});
+        queue.start();
+        QTRY_COMPARE(queue.runningProcess(), 1);
+        queue.stop();
+        QTRY_COMPARE(queue.runningProcess(), 0);
+        QTest::qWait(300);
+        QCOMPARE(errors.count(), 0);
+        QCOMPARE(output.count(), 0);
     }
 
     void clearDropsWhatIsWaiting()

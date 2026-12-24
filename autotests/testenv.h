@@ -100,6 +100,7 @@ int streamVolume(const QString &nodeName);
 QString streamSinkByNodeName(const QString &nodeName);
 
 void setFailRestart(bool fail);
+void setCrashRestart(bool crash);
 int restarts();
 // Every pactl and systemctl run, oldest first
 QList<QStringList> log();

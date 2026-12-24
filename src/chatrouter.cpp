@@ -58,6 +58,14 @@ ChatRouter::ChatRouter(QObject *parent)
     QTimer::singleShot(0, this, &ChatRouter::startWatching);
 }
 
+ChatRouter::~ChatRouter()
+{
+    // pactl ends as m_subscribe goes, after the timers: nothing may answer it then
+    m_subscribe.disconnect(this);
+    m_subscribe.kill();
+    m_subscribe.waitForFinished(1000);
+}
+
 ChatRouter *ChatRouter::create(QQmlEngine *, QJSEngine *)
 {
     return instance();

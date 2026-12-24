@@ -13,8 +13,14 @@ jobs:
   # Every test in autotests/: fakes stand in for the headset, PipeWire and
   # systemd, each test on a private D-Bus and in a private home
   test:
-    name: Tests
+    name: Tests (${{ matrix.variant }})
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        # sanitizers: AddressSanitizer and UndefinedBehaviorSanitizer catch use after
+        # free and uninitialized values that only crash now and then
+        variant: [plain, sanitizers]
     # Privileged with the host's /dev and kernel modules, for the wheel test's
     # pretend input device (/dev/uinput); without it, that one test is skipped
     container:
@@ -45,8 +51,14 @@ jobs:
       - uses: actions/checkout@v4
 
       - name: Build
+        shell: bash
         run: |
-          cmake -S . -B build-tests -DCMAKE_BUILD_TYPE=Debug -DBUILD_TESTING=ON
+          flags=()
+          if [ "${{ matrix.variant }}" = sanitizers ]; then
+            flags=(-DCMAKE_CXX_FLAGS="-fsanitize=address,undefined -fno-omit-frame-pointer -fno-sanitize-recover=undefined"
+                   -DCMAKE_EXE_LINKER_FLAGS="-fsanitize=address,undefined")
+          fi
+          cmake -S . -B build-tests -DCMAKE_BUILD_TYPE=Debug -DBUILD_TESTING=ON "${flags[@]}"
           cmake --build build-tests -j"$(nproc)"
 
       - name: Run the tests
@@ -54,12 +66,14 @@ jobs:
         run: |
           # The wheel test makes a pretend headset wheel; the runner has no desktop to bother
           modprobe uinput 2>/dev/null || true
-          HEADROOM_TEST_UINPUT=1 ctest --output-on-failure -j2 --timeout 600
+          # Qt's caches look like leaks; stack dumps can hang a child killed before it starts
+          export ASAN_OPTIONS=detect_leaks=0 UBSAN_OPTIONS=print_stacktrace=1 QTEST_DISABLE_STACK_DUMP=1
+          HEADROOM_TEST_UINPUT=1 ctest --output-on-failure -j2 --timeout 900
 
       - uses: actions/upload-artifact@v4
         if: failure()
         with:
-          name: test-log
+          name: test-log-${{ matrix.variant }}
           path: build-tests/Testing/Temporary/LastTest.log
 
   # .deb for each Ubuntu, and the AppImage and portable tarball from the oldest one

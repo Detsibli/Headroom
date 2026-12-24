@@ -73,7 +73,7 @@ private:
     QString m_apiVersion;
     QString m_hidApiVersion;
 
-    qint32 m_updateRate;
+    qint32 m_updateRate = 0;
 
     QTimer m_timer;
     QTimer m_countdownRefreshTimer;

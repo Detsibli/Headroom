@@ -107,7 +107,7 @@ void HeadsetKontrolNotifierItem::setTrayIcon(const QString &iconName)
     const QString name = monochrome ? iconName + u"-symbolic"_s : iconName;
 
     // An AppImage's or Flatpak's icons are only visible from inside it
-    for (const auto dir : {u"apps"_s, u"status"_s}) {
+    for (const auto &dir : {u"apps"_s, u"status"_s}) {
         if (!PackageFormat::isSelfContained() && !QStandardPaths::locate(QStandardPaths::GenericDataLocation, u"icons/hicolor/scalable/%1/%2.svg"_s.arg(dir, name)).isEmpty()) {
             setIconByName(name);
             return;

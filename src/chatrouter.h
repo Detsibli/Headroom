@@ -30,6 +30,7 @@ class ChatRouter : public QObject
 
 public:
     explicit ChatRouter(QObject *parent = nullptr);
+    ~ChatRouter() override;
 
     static ChatRouter *create(QQmlEngine *, QJSEngine *);
     static ChatRouter *instance();

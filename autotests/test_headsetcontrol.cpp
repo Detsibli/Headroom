@@ -328,9 +328,12 @@ private Q_SLOTS:
 
     void headsetControlFails()
     {
-        // An exit code isn't treated as a crash: the headsets go and polling stops
+        // A run that fails says why; the headsets go and polling pauses
         QVERIFY(TestEnv::startHeadsets());
+        QSignalSpy errors(HeadsetControl::instance(), &HeadsetControl::processErrorOccurred);
         FakeHeadset::setMode(u"fail"_s);
+        QTRY_VERIFY(errors.count() >= 1);
+        QVERIFY2(errors.first().first().toString().contains(u"hid error"_s), qPrintable(errors.first().first().toString()));
         QTRY_VERIFY(HeadsetControl::instance()->devices().isEmpty());
         QTRY_VERIFY(!HeadsetControl::instance()->isRunning());
     }
