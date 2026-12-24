@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>io.github.detsibli.Headroom</id>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>GPL-3.0-only</project_license>
+  <name>Headroom</name>
+  <summary>Battery, lights and a Game/Chat wheel for your headset</summary>
+  <developer id="io.github.detsibli">
+    <name>Detsibli</name>
+  </developer>
+  <description>
+    <p>
+      Headroom shows your wireless headset's battery, with how long it has left,
+      and lets you set its lights, sidetone and virtual surround sound.
+    </p>
+    <ul>
+      <li>Turn the headset's volume wheel into a Game/Chat dial, like on Windows</li>
+      <li>Voice chat apps like Discord go to the Chat side by themselves</li>
+      <li>Profiles switch every setting at once, from the app, the tray or a shortcut</li>
+      <li>Alerts when the battery runs low or is full</li>
+      <li>Virtual 7.1 surround with HeSuVi files</li>
+    </ul>
+    <p>
+      Headroom is built on HeadsetControl, which supports headsets from Logitech,
+      SteelSeries, Corsair, HyperX and others.
+    </p>
+  </description>
+  <launchable type="desktop-id">io.github.detsibli.Headroom.desktop</launchable>
+  <url type="homepage">https://github.com/Detsibli/Headroom</url>
+  <url type="bugtracker">https://github.com/Detsibli/Headroom/issues</url>
+  <screenshots>
+    <screenshot type="default">
+      <caption>Your headsets and profiles</caption>
+      <image>https://raw.githubusercontent.com/Detsibli/Headroom/main/screenshot.png</image>
+    </screenshot>
+  </screenshots>
+  <content_rating type="oars-1.1"/>
+  <supports>
+    <control>pointing</control>
+    <control>keyboard</control>
+  </supports>
+  <provides>
+    <binary>headroom</binary>
+  </provides>
+  <releases>
+    <release version="1.0.0" date="2026-12-23">
+      <description>
+        <p>First release of Headroom.</p>
+      </description>
+    </release>
+  </releases>
+</component>

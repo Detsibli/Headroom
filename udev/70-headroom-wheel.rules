@@ -1,0 +1,9 @@
+# Headroom: lets the signed-in user read a headset's volume wheel, so the
+# wheel can work as a Game/Chat dial. Only the wheel's input device is opened up,
+# and only for whoever is signed in at the screen (the "uaccess" tag).
+# The number must stay below 73 so systemd's seat rules still apply the tag.
+#
+# Add a line like this for another headset, with its USB vendor and product IDs:
+
+# Logitech G733
+SUBSYSTEM=="input", KERNEL=="event*", ATTRS{idVendor}=="046d", ATTRS{idProduct}=="0b1f", TAG+="uaccess"

@@ -1,0 +1,24 @@
+[Desktop Entry]
+Categories=Settings;HardwareSettings;
+Comment=Battery, lighting, surround sound and a Game/Chat wheel for your headset
+Exec=headroom
+Icon=headroom
+Keywords=headroom;headsetcontrol;headset;headphones;battery;surround;chatmix;
+Name=Headroom
+GenericName=Headset Settings
+StartupNotify=true
+Terminal=false
+Type=Application
+X-DBUS-ServiceName=io.github.detsibli.headroom
+X-KDE-SubstituteUID=false
+Actions=ToggleWheel;NextProfile;
+
+[Desktop Action ToggleWheel]
+Name=Switch the wheel between Volume and Game/Chat
+Exec=headroom --wheel-mode toggle
+Icon=audio-headset
+
+[Desktop Action NextProfile]
+Name=Switch to the next profile
+Exec=headroom --profile next
+Icon=bookmarks

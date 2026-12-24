@@ -1,0 +1,39 @@
+import QtQuick
+import org.kde.kirigami as Kirigami
+import org.kde.kirigamiaddons.settings as KirigamiSettings
+
+// KDE's keyboard shortcut editor, opened from Preferences
+KirigamiSettings.ConfigurationView {
+    id: settingsView
+
+    property var shortcutModel
+
+    modules: [
+        KirigamiSettings.ConfigurationModule {
+            moduleId: "shortcuts"
+            text: i18nc("@action:inmenu", "Keyboard Shortcuts")
+            icon.name: "configure-shortcuts"
+            page: () => Qt.createComponent("org.kde.kirigamiaddons.statefulapp.private", 'ShortcutsEditor')
+            initialProperties: () => ({
+                        model: settingsView.shortcutModel
+                    })
+        }
+    ]
+
+    function open(defaultModule = '') {
+        const component = Qt.createComponent('org.kde.kirigamiaddons.settings.private', 'ConfigWindow');
+        if (component.status === Component.Failed) {
+            console.error(component.errorString());
+            return;
+        }
+        root.restore();
+        component.createObject(root, {
+            "modality": Qt.ApplicationModal,
+            "defaultModule": defaultModule,
+            "modules": settingsView.modules,
+            "width": Kirigami.Units.gridUnit * 36,
+            "height": Kirigami.Units.gridUnit * 26,
+            "title": i18nc("@title:window", "Keyboard Shortcuts")
+        });
+    }
+}

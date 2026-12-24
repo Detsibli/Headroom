@@ -1,0 +1,101 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<kcfg xmlns="http://www.kde.org/standards/kcfg/1.0"
+      xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+      xsi:schemaLocation="http://www.kde.org/standards/kcfg/1.0
+                          http://www.kde.org/standards/kcfg/1.0/kcfg.xsd" >
+    <group name="General">
+        <entry name="RunInBackground" type="Bool">
+            <default>true</default>
+        </entry>
+
+        <entry name="StartMinimized" type="Bool">
+            <default>false</default>
+        </entry>
+
+        <entry name="AutoStart" type="Bool">
+            <default>false</default>
+        </entry>
+
+        <entry name="Primary" type="StringList">
+        </entry>
+    </group>
+
+    <group name="Battery">
+        <!-- Once when the battery drops to LowBatteryLevel, and again at 5% -->
+        <entry name="LowBatteryAlert" type="Bool">
+            <default>true</default>
+        </entry>
+
+        <entry name="LowBatteryLevel" type="Int">
+            <default>20</default>
+            <min>5</min>
+            <max>50</max>
+        </entry>
+
+        <!-- When a charging headset reaches 100% -->
+        <entry name="FullChargeAlert" type="Bool">
+            <default>true</default>
+        </entry>
+
+        <!-- A notification each time the level moves by 10% -->
+        <entry name="RegularBatteryUpdates" type="Bool">
+            <default>false</default>
+        </entry>
+    </group>
+
+    <group name="Chat">
+        <!-- Voice chat apps playing to a headset's Game output move to its Chat output -->
+        <entry name="AutoRouteChat" type="Bool">
+            <default>true</default>
+        </entry>
+
+        <!-- Matched against each audio stream's program, app name and app id -->
+        <entry name="ChatApps" type="StringList">
+            <default>discord,vesktop,webcord,legcord,armcord,teamspeak,ts3client,mumble,zoom,slack,element,signal,skype,teams</default>
+        </entry>
+    </group>
+
+    <group name="UserInterface">
+        <!-- The one-time setup screen has been shown (finished or skipped) -->
+        <entry name="SetupDone" type="Bool">
+            <default>false</default>
+        </entry>
+
+        <entry name="ShowCountdownProgress" type="Bool">
+            <default>false</default>
+        </entry>
+
+        <!-- system, light or dark -->
+        <entry name="ColorScheme" type="String">
+            <default>system</default>
+        </entry>
+
+        <!-- colored, or monochrome (drawn in the panel's text color) -->
+        <entry name="TrayIconStyle" type="String">
+            <default>colored</default>
+        </entry>
+    </group>
+
+    <group name="VirtualSurround">
+        <entry name="SurroundProfile" type="String">
+            <default></default>
+        </entry>
+
+        <entry name="SurroundOutputDevice" type="String">
+            <default></default>
+        </entry>
+
+        <entry name="SurroundMakeDefault" type="Bool">
+            <default>true</default>
+        </entry>
+    </group>
+
+    <group name="HeadsetControl">
+        <entry name="ExecutablePath" type="Path">
+        </entry>
+
+        <entry name="UpdateRate" type="UInt">
+            <default>5000</default>
+        </entry>
+    </group>
+</kcfg>

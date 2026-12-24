@@ -1,0 +1,91 @@
+diff --git a/lib/devices/logitech_g633_g933_935.hpp b/lib/devices/logitech_g633_g933_935.hpp
+index 51ee9a6..0d35eb9 100644
+--- a/lib/devices/logitech_g633_g933_935.hpp
++++ b/lib/devices/logitech_g633_g933_935.hpp
+@@ -20,6 +20,7 @@ namespace headsetcontrol {
+  * - Battery status with voltage reporting
+  * - Sidetone control (0-128 mapped to 0-100)
+  * - RGB lights control (breathing effect)
++ * - Light colour (solid colour on logo and side strips, HID++ 0x8070)
+  *
+  * Original implementation: logitech_g633_g933_935.c (144 lines)
+  * New implementation: ~70 lines (51% reduction)
+@@ -46,7 +47,7 @@ public:
+ 
+     constexpr int getCapabilities() const override
+     {
+-        return B(CAP_SIDETONE) | B(CAP_BATTERY_STATUS) | B(CAP_LIGHTS);
++        return B(CAP_SIDETONE) | B(CAP_BATTERY_STATUS) | B(CAP_LIGHTS) | B(CAP_LIGHT_COLOR);
+     }
+ 
+     constexpr capability_detail getCapabilityDetail(enum capabilities cap) const override
+@@ -55,6 +56,7 @@ public:
+         case CAP_SIDETONE:
+         case CAP_BATTERY_STATUS:
+         case CAP_LIGHTS:
++        case CAP_LIGHT_COLOR:
+             return { .usagepage = 0xff43, .usageid = 0x0202 };
+         default:
+             return HIDDevice::getCapabilityDetail(cap);
+@@ -127,5 +129,61 @@ public:
+             .mode    = on ? "breathing" : "off"
+         };
+     }
++
++    Result<LightColorResult> setLightColor(hid_device* device_handle, const LightColorSettings& color) override
++    {
++        // Feature 0x04 is HID++ 0x8070 (Color LED Effects). Function 3
++        // (setZoneEffect) takes: zone, effect index, then the effect's
++        // parameters. For the "fixed" effect the parameters are R, G, B.
++        // Both zones (0 = logo, 1 = side strips) get the same colour.
++        for (uint8_t zone : { ZONE_LOGO, ZONE_STRIPS }) {
++            std::array<uint8_t, 7> cmd {
++                0x04, 0x3c, zone, fixedEffectIndex(device_handle, zone),
++                color.r, color.g, color.b
++            };
++
++            if (auto result = sendHIDPPFeature(device_handle, cmd); !result) {
++                return result.error();
++            }
++
++            // Small delay between commands, as for setLights
++            sleep_ms(1);
++        }
++
++        return LightColorResult { .color = color };
++    }
++
++private:
++    static constexpr uint8_t ZONE_LOGO   = 0x00;
++    static constexpr uint8_t ZONE_STRIPS = 0x01;
++
++    // Effect index of the "fixed" (solid colour) effect on the G733.
++    static constexpr uint8_t DEFAULT_FIXED_EFFECT_INDEX = 0x01;
++    static constexpr uint16_t EFFECT_ID_FIXED           = 0x0001;
++    static constexpr uint8_t MAX_EFFECTS_TO_PROBE       = 8;
++
++    /**
++     * @brief Find which effect index is the "fixed" effect for a zone
++     *
++     * setZoneEffect takes an effect index, not an effect ID, and the order is
++     * device-defined. getZoneEffectInfo (function 2) maps an index to its ID.
++     * Falls back to the index the G733 uses if the query fails.
++     */
++    uint8_t fixedEffectIndex(hid_device* device_handle, uint8_t zone) const
++    {
++        for (uint8_t index = 0; index < MAX_EFFECTS_TO_PROBE; ++index) {
++            std::array<uint8_t, 4> query { 0x04, 0x2c, zone, index };
++            auto response = sendHIDPPCommand(device_handle, query, HIDPP_LONG_MESSAGE_LENGTH);
++            if (!response || response->size() < 8 || (*response)[2] != 0x04 || (*response)[3] != 0x2c) {
++                break;
++            }
++
++            uint16_t effect_id = (static_cast<uint16_t>((*response)[6]) << 8) | (*response)[7];
++            if (effect_id == EFFECT_ID_FIXED) {
++                return index;
++            }
++        }
++        return DEFAULT_FIXED_EFFECT_INDEX;
++    }
+ };
+ } // namespace headsetcontrol

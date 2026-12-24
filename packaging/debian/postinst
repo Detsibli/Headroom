@@ -1,0 +1,9 @@
+#!/bin/sh
+set -e
+# Headroom's udev rules let the signed-in user reach the headset without root
+if [ "$1" = "configure" ] && command -v udevadm >/dev/null 2>&1; then
+    udevadm control --reload || true
+    udevadm trigger --action=change --subsystem-match=hidraw || true
+    udevadm trigger --action=change --subsystem-match=input || true
+fi
+exit 0

@@ -1,0 +1,39 @@
+[Global]
+IconName=headroom
+Name=Headroom
+Comment=Battery, lighting, surround sound and a Game/Chat wheel for your headset
+DesktopEntry=headroom
+
+[Event/batteryStatus]
+Name=Battery level
+Action=Popup
+Comment=The battery level moved by 10% (turn on in Preferences)
+
+[Event/batteryLow]
+Name=Battery low
+Action=Popup|Sound
+Sound=battery-low
+Comment=The battery dropped to the level set in Preferences
+
+[Event/batteryCritical]
+Name=Battery almost empty
+Action=Popup|Sound
+Sound=battery-caution
+Urgency=Critical
+Comment=The battery dropped to 5%
+
+[Event/batteryFull]
+Name=Fully charged
+Action=Popup|Sound
+Sound=battery-full
+Comment=A charging headset reached 100%
+
+[Event/newDeviceFound]
+Name=New device found
+Action=Popup|Taskbar
+Comment=Devices list changed with new device added
+
+[Event/deviceRemoved]
+Name=Device removed
+Action=Popup|Taskbar
+Comment=Devices list changed with device removed

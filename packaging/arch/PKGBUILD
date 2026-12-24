@@ -1,0 +1,44 @@
+# Maintainer: Detsibli <https://github.com/Detsibli>
+# The release workflow fills in pkgver and the first checksum for each release
+# and attaches this file to it, ready for the AUR.
+
+pkgname=headroom
+pkgver=1.0.0
+pkgrel=1
+_hcver=4.3.0
+pkgdesc="Headset control for KDE Plasma: battery, lights, sidetone and a Game/Chat wheel"
+arch=('x86_64')
+url="https://github.com/Detsibli/Headroom"
+license=('GPL-3.0-only')
+depends=('qt6-base' 'qt6-declarative' 'kirigami' 'kirigami-addons'
+         'ki18n' 'kcoreaddons' 'kconfig' 'kdbusaddons' 'knotifications'
+         'kiconthemes' 'kstatusnotifieritem' 'knotifyconfig' 'karchive'
+         'hidapi' 'libpulse')
+makedepends=('cmake' 'extra-cmake-modules' 'patch')
+optdepends=('pipewire-pulse: Game/Chat outputs on PipeWire')
+# Headroom includes HeadsetControl, with a fix for the G733's light colors
+provides=('headsetcontrol')
+conflicts=('headsetcontrol')
+source=("$pkgname-$pkgver.tar.gz::$url/archive/refs/tags/v$pkgver.tar.gz"
+        "HeadsetControl-$_hcver.tar.gz::https://github.com/Sapd/HeadsetControl/archive/refs/tags/$_hcver.tar.gz")
+noextract=("HeadsetControl-$_hcver.tar.gz")
+sha256sums=('SKIP'
+            'd05f9e18e8d2783109c54efe4e77ad1765b008f2ee13a028521ad37fe3e2a2b9')
+
+build() {
+  cmake -S "$(_srcfolder)" -B build \
+    -DCMAKE_BUILD_TYPE=Release \
+    -DCMAKE_INSTALL_PREFIX=/usr \
+    -DBUILD_TESTING=OFF \
+    -DHEADROOM_HEADSETCONTROL_URL="$srcdir/HeadsetControl-$_hcver.tar.gz"
+  cmake --build build
+}
+
+package() {
+  DESTDIR="$pkgdir" cmake --install build
+}
+
+# GitHub names the folder in the tarball after the repository
+_srcfolder() {
+  find "$srcdir" -mindepth 1 -maxdepth 1 -type d -name "*-$pkgver" ! -name build | head -n1
+}

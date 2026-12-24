@@ -1,0 +1,85 @@
+# Flatpak build of Headroom. The release workflow builds it into a .flatpak bundle:
+#   flatpak-builder --user --install-deps-from=flathub --repo=repo build packaging/flatpak/io.github.detsibli.Headroom.yml
+id: io.github.detsibli.Headroom
+runtime: org.kde.Platform
+runtime-version: '6.11'
+sdk: org.kde.Sdk
+command: headroom
+# Exported icons have to be named after the app; Headroom itself still uses "headroom"
+rename-icon: headroom
+copy-icon: true
+finish-args:
+  - --share=ipc
+  - --socket=wayland
+  - --socket=fallback-x11
+  # The headset itself (hidraw) and its volume wheel (input), opened up by the udev rules
+  - --device=all
+  # Game/Chat outputs and sending chat apps to Chat
+  - --socket=pulseaudio
+  # Virtual surround: PipeWire's filter-chain configs and its systemd service
+  - --filesystem=xdg-config/pipewire:create
+  - --talk-name=org.freedesktop.systemd1
+  # Downloading HeSuVi's surround profiles, when asked to
+  - --share=network
+  # The tray icon (it registers under its own connection, so it owns no name)
+  - --talk-name=org.kde.StatusNotifierWatcher
+  # Needing no permission: autostart goes through the Background portal, the
+  # one-instance D-Bus name is under the app ID, and the on-screen display is
+  # Headroom's own (layer-shell) rather than Plasma's
+
+cleanup:
+  - /include
+  - /lib/cmake
+  - /lib/pkgconfig
+
+modules:
+  # HeadsetControl talks to headsets through hidapi, which the runtime doesn't have
+  - name: hidapi
+    buildsystem: cmake-ninja
+    config-opts:
+      - -DCMAKE_BUILD_TYPE=Release
+      - -DHIDAPI_WITH_LIBUSB=OFF
+      - -DHIDAPI_BUILD_HIDTEST=OFF
+      # hidapi 0.14.0 asks for an older CMake than the SDK's accepts by default
+      - -DCMAKE_POLICY_VERSION_MINIMUM=3.5
+    sources:
+      - type: git
+        url: https://github.com/libusb/hidapi.git
+        tag: hidapi-0.14.0
+        commit: d3013f0af3f4029d82872c1a9487ea461a56dee4
+
+  # Places Headroom's own on-screen display on Wayland (the wheel's balance,
+  # profile names), so it needs no permission to talk to Plasma's shell
+  - name: layer-shell-qt
+    buildsystem: cmake-ninja
+    config-opts:
+      - -DCMAKE_BUILD_TYPE=Release
+      - -DBUILD_TESTING=OFF
+    sources:
+      - type: git
+        url: https://invent.kde.org/plasma/layer-shell-qt.git
+        tag: v6.8.4
+        commit: 034a61bc3d1dce51906803eeaa8752abff4c297c
+    cleanup:
+      - /include
+      - /lib/cmake
+
+  - name: headroom
+    buildsystem: cmake-ninja
+    config-opts:
+      - -DCMAKE_BUILD_TYPE=Release
+      # Flatpak builds can't download: HeadsetControl comes from the file below
+      - -DHEADROOM_HEADSETCONTROL_URL=/run/build/headroom/HeadsetControl-4.3.0.tar.gz
+    sources:
+      - type: dir
+        path: ../..
+        skip:
+          - build
+          - .git
+          - .flatpak-builder
+          - flatpak-build
+          - repo
+      - type: file
+        url: https://github.com/Sapd/HeadsetControl/archive/refs/tags/4.3.0.tar.gz
+        sha256: d05f9e18e8d2783109c54efe4e77ad1765b008f2ee13a028521ad37fe3e2a2b9
+        dest-filename: HeadsetControl-4.3.0.tar.gz

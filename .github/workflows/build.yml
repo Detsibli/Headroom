@@ -1,0 +1,312 @@
+# Builds every Headroom package on each push and pull request. A tag like v1.2.0
+# (tools/release.sh makes one) also publishes them as a GitHub release.
+name: Build
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  # Every test in autotests/: fakes stand in for the headset, PipeWire and
+  # systemd, each test on a private D-Bus and in a private home
+  test:
+    name: Tests
+    runs-on: ubuntu-latest
+    # Privileged with the host's /dev and kernel modules, for the wheel test's
+    # pretend input device (/dev/uinput); without it, that one test is skipped
+    container:
+      image: ubuntu:26.04
+      options: --privileged -v /dev:/dev -v /lib/modules:/lib/modules:ro
+    env:
+      DEBIAN_FRONTEND: noninteractive
+    steps:
+      - name: Install build and test dependencies
+        run: |
+          apt-get update
+          apt-get install -y \
+            build-essential cmake git gettext patch curl ca-certificates libhidapi-dev \
+            extra-cmake-modules qt6-base-dev qt6-declarative-dev qt6-declarative-dev-tools qmake6 \
+            qt6-svg-plugins \
+            libkirigami-dev kirigami-addons-dev \
+            libkf6i18n-dev libkf6coreaddons-dev libkf6config-dev libkf6dbusaddons-dev \
+            libkf6notifications-dev libkf6iconthemes-dev libkf6statusnotifieritem-dev \
+            libkf6notifyconfig-dev libkf6archive-dev \
+            qml6-module-qtquick qml6-module-qtquick-controls qml6-module-qtquick-layouts \
+            qml6-module-qtquick-templates qml6-module-qtquick-dialogs qml6-module-qtquick-window \
+            qml6-module-qtcore qml6-module-org-kde-kirigami \
+            qml6-module-org-kde-kirigamiaddons-settings \
+            qml6-module-org-kde-kirigamiaddons-formcard \
+            qml6-module-org-kde-kirigamiaddons-statefulapp \
+            dbus python3 desktop-file-utils appstream udev kmod fonts-dejavu-core
+
+      - uses: actions/checkout@v4
+
+      - name: Build
+        run: |
+          cmake -S . -B build-tests -DCMAKE_BUILD_TYPE=Debug -DBUILD_TESTING=ON
+          cmake --build build-tests -j"$(nproc)"
+
+      - name: Run the tests
+        working-directory: build-tests
+        run: |
+          # The wheel test makes a pretend headset wheel; the runner has no desktop to bother
+          modprobe uinput 2>/dev/null || true
+          HEADROOM_TEST_UINPUT=1 ctest --output-on-failure -j2 --timeout 600
+
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: test-log
+          path: build-tests/Testing/Temporary/LastTest.log
+
+  # .deb for each Ubuntu, and the AppImage and portable tarball from the oldest one
+  ubuntu:
+    name: Ubuntu ${{ matrix.release }}
+    runs-on: ubuntu-latest
+    container: ubuntu:${{ matrix.release }}
+    strategy:
+      fail-fast: false
+      matrix:
+        release: ['26.04', '26.10']
+    env:
+      DEBIAN_FRONTEND: noninteractive
+      APPIMAGE_FROM: '26.04'
+    steps:
+      - name: Install build dependencies
+        run: |
+          apt-get update
+          apt-get install -y \
+            build-essential cmake git gettext patch file curl dpkg-dev ca-certificates libhidapi-dev \
+            extra-cmake-modules qt6-base-dev qt6-declarative-dev qt6-declarative-dev-tools qmake6 \
+            qt6-svg-plugins qt6-xdgdesktopportal-platformtheme \
+            libkirigami-dev kirigami-addons-dev \
+            libkf6i18n-dev libkf6coreaddons-dev libkf6config-dev libkf6dbusaddons-dev \
+            libkf6notifications-dev libkf6iconthemes-dev libkf6statusnotifieritem-dev \
+            libkf6notifyconfig-dev libkf6archive-dev \
+            qml6-module-org-kde-kirigami \
+            qml6-module-org-kde-kirigamiaddons-settings \
+            qml6-module-org-kde-kirigamiaddons-formcard \
+            qml6-module-org-kde-kirigamiaddons-statefulapp \
+            qml6-module-qtquick-dialogs qml6-module-qtquick-templates
+
+      - uses: actions/checkout@v4
+
+      - name: Read the version
+        id: version
+        run: |
+          version=$(sed -n 's/^project(Headroom VERSION \([0-9.]*\).*/\1/p' CMakeLists.txt)
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          if [ "$GITHUB_REF_TYPE" = tag ] && [ "v$version" != "$GITHUB_REF_NAME" ]; then
+            echo "::error::Tag $GITHUB_REF_NAME doesn't match the version in CMakeLists.txt ($version). Use tools/release.sh."
+            exit 1
+          fi
+
+      - name: Build
+        run: |
+          cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/usr \
+            -DHEADROOM_PACKAGE_DISTRO=ubuntu${{ matrix.release }}
+          cmake --build build -j"$(nproc)"
+
+      - name: Make the .deb
+        working-directory: build
+        run: cpack -G DEB
+
+      - name: Make the AppImage and the portable tarball
+        if: matrix.release == env.APPIMAGE_FROM
+        run: |
+          mkdir -p appimage && cd appimage
+          ../packaging/appimage/build-appimage.sh ../build "${{ steps.version.outputs.version }}" "$GITHUB_REPOSITORY"
+          # One udev rules file for AppImage and Flatpak users to install by hand
+          cat AppDir/usr/lib/udev/rules.d/*.rules > 70-headroom.rules
+
+      - name: Install the .deb and run it
+        run: |
+          apt-get install -y ./build/headroom_*.deb
+          QT_QPA_PLATFORM=offscreen headroom --version
+          headsetcontrol --help > /dev/null
+
+      - name: Run the AppImage
+        if: matrix.release == env.APPIMAGE_FROM
+        run: QT_QPA_PLATFORM=offscreen APPIMAGE_EXTRACT_AND_RUN=1 ./appimage/Headroom-*-x86_64.AppImage --version
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: deb-ubuntu${{ matrix.release }}
+          path: build/headroom_*.deb
+          if-no-files-found: error
+
+      - uses: actions/upload-artifact@v4
+        if: matrix.release == env.APPIMAGE_FROM
+        with:
+          name: appimage
+          path: |
+            appimage/Headroom-*.AppImage
+            appimage/Headroom-*.AppImage.zsync
+            appimage/headroom-*-x86_64.tar.gz
+            appimage/70-headroom.rules
+          if-no-files-found: error
+
+  fedora:
+    name: Fedora
+    runs-on: ubuntu-latest
+    container: fedora:latest
+    steps:
+      - name: Install build dependencies
+        run: |
+          dnf install -y --setopt=install_weak_deps=False \
+            gcc-c++ cmake git gettext patch rpm-build hidapi-devel \
+            extra-cmake-modules qt6-qtbase-devel qt6-qtbase-private-devel qt6-qtdeclarative-devel \
+            kf6-kirigami-devel kf6-kirigami-addons-devel kf6-ki18n-devel kf6-kcoreaddons-devel \
+            kf6-kconfig-devel kf6-kdbusaddons-devel kf6-knotifications-devel kf6-kiconthemes-devel \
+            kf6-kstatusnotifieritem-devel kf6-knotifyconfig-devel kf6-karchive-devel
+
+      - uses: actions/checkout@v4
+
+      - name: Build
+        run: |
+          cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/usr
+          cmake --build build -j"$(nproc)"
+
+      - name: Make the .rpm
+        working-directory: build
+        run: cpack -G RPM
+
+      - name: Install the .rpm and run it
+        run: |
+          dnf install -y ./build/headroom-*.rpm
+          QT_QPA_PLATFORM=offscreen headroom --version
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: rpm
+          path: build/headroom-*.rpm
+          if-no-files-found: error
+
+  arch:
+    name: Arch Linux
+    runs-on: ubuntu-latest
+    container: archlinux:latest
+    steps:
+      - name: Install build tools
+        run: pacman -Syu --noconfirm --needed base-devel git
+
+      - uses: actions/checkout@v4
+
+      - name: Build the package
+        run: |
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          version=$(sed -n 's/^project(Headroom VERSION \([0-9.]*\).*/\1/p' CMakeLists.txt)
+          work=/tmp/arch && mkdir -p "$work"
+          # This commit's source, laid out like GitHub's tag tarball
+          git archive --prefix="Headroom-$version/" -o "$work/headroom-$version.tar.gz" HEAD
+          sed "s/^pkgver=.*/pkgver=$version/" packaging/arch/PKGBUILD > "$work/PKGBUILD"
+          (source "$work/PKGBUILD" && pacman -S --noconfirm --needed "${depends[@]}" "${makedepends[@]}")
+          # makepkg won't run as root
+          useradd -m builder && chown -R builder "$work"
+          su builder -c "cd $work && makepkg --noconfirm"
+          pacman -U --noconfirm "$work"/headroom-*.pkg.tar.zst
+          QT_QPA_PLATFORM=offscreen headroom --version
+          cp "$work"/headroom-*.pkg.tar.zst "$GITHUB_WORKSPACE/"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: arch
+          path: headroom-*.pkg.tar.zst
+          if-no-files-found: error
+
+  flatpak:
+    name: Flatpak
+    runs-on: ubuntu-latest
+    # flatpak-builder sandboxes each build step, which needs a privileged container
+    container:
+      image: fedora:latest
+      options: --privileged
+    steps:
+      - name: Install Flatpak
+        run: |
+          dnf install -y flatpak flatpak-builder git
+          flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
+
+      - uses: actions/checkout@v4
+
+      - name: Build the bundle
+        run: |
+          version=$(sed -n 's/^project(Headroom VERSION \([0-9.]*\).*/\1/p' CMakeLists.txt)
+          flatpak-builder --user --install-deps-from=flathub --disable-rofiles-fuse --force-clean \
+            --repo=repo flatpak-build packaging/flatpak/io.github.detsibli.Headroom.yml
+          flatpak build-bundle repo "Headroom-$version-x86_64.flatpak" io.github.detsibli.Headroom \
+            --runtime-repo=https://dl.flathub.org/repo/flathub.flatpakrepo
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: flatpak
+          path: Headroom-*.flatpak
+          if-no-files-found: error
+
+  # Source with HeadsetControl inside, so it builds without internet
+  source:
+    name: Source tarball
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Make the tarball
+        run: |
+          version=$(sed -n 's/^project(Headroom VERSION \([0-9.]*\).*/\1/p' CMakeLists.txt)
+          hc=$(sed -n 's/.*HEADROOM_HEADSETCONTROL_VERSION "\([0-9.]*\)".*/\1/p' cmake/HeadsetControl.cmake)
+          hcsum=$(sed -n 's/.*HEADROOM_HEADSETCONTROL_SHA256 "\([0-9a-f]*\)".*/\1/p' cmake/HeadsetControl.cmake)
+          mkdir -p dist
+          git archive --prefix="headroom-$version/" HEAD | tar -x -C dist
+          curl -fsSL -o "dist/headroom-$version/3rdparty/HeadsetControl-$hc.tar.gz" \
+            "https://github.com/Sapd/HeadsetControl/archive/refs/tags/$hc.tar.gz"
+          echo "$hcsum  dist/headroom-$version/3rdparty/HeadsetControl-$hc.tar.gz" | sha256sum -c -
+          tar -C dist -czf "headroom-$version-source.tar.gz" "headroom-$version"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: source
+          path: headroom-*-source.tar.gz
+          if-no-files-found: error
+
+  release:
+    name: Publish the release
+    # The tests, the .debs and the source are a must; any other format that failed is left out
+    if: ${{ !cancelled() && startsWith(github.ref, 'refs/tags/v') && needs.test.result == 'success' && needs.ubuntu.result == 'success' && needs.source.result == 'success' }}
+    needs: [test, ubuntu, fedora, arch, flatpak, source]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+
+      - name: Make the AUR PKGBUILD for this release
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          curl -fsSL -o source.tar.gz "https://github.com/$GITHUB_REPOSITORY/archive/refs/tags/$GITHUB_REF_NAME.tar.gz"
+          sum=$(sha256sum source.tar.gz | cut -d' ' -f1)
+          sed -e "s/^pkgver=.*/pkgver=$version/" \
+              -e "s/^pkgrel=.*/pkgrel=1/" \
+              -e "s|^url=.*|url=\"https://github.com/$GITHUB_REPOSITORY\"|" \
+              -e "s/^sha256sums=('SKIP'/sha256sums=('$sum'/" \
+              packaging/arch/PKGBUILD > dist/PKGBUILD
+
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          cd dist
+          ls -l
+          sha256sum * > SHA256SUMS
+          sed "s/@VERSION@/$version/g" ../packaging/release-notes.md > ../notes.md
+          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" \
+            --title "Headroom $version" --notes-file ../notes.md --generate-notes \
+            ./*

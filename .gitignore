@@ -1,0 +1,29 @@
+######### IDE #########
+build
+build/
+
+# QtCreator
+*.txt.user
+
+# Clang
+.cache
+.clangd
+
+# qmlls
+*.qmlls.ini
+
+# Kdevelop
+*.kdev4
+*.kate-swp
+
+# KDE stuff
+.clang-format
+
+# VSCode
+.vscode
+
+# HeadsetControl source, added to release source tarballs
+3rdparty/HeadsetControl-*.tar.gz
+
+# Test build (cmake -B build-tests -DBUILD_TESTING=ON)
+build-tests/
