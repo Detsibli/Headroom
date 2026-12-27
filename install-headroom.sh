@@ -8,7 +8,10 @@
 #   ./install-headroom.sh --release        install the latest release from GitHub, no building
 #   ./install-headroom.sh --package-only   build the package, don't install it
 #   ./install-headroom.sh --local          build and install to /usr/local (any distribution)
-#   ./install-headroom.sh --uninstall      remove what this script installed
+#   ./install-headroom.sh --uninstall      remove Headroom, however this script installed it
+#
+# Before installing, it removes earlier installs that would get in the way: builds
+# put in /usr/local with `make install`, under Headroom's old name HeadsetKontrol too.
 #   ./install-headroom.sh --dry-run ...    show what would happen, change nothing
 #
 # Debian, Ubuntu and their relatives (Mint, Pop!_OS, KDE neon...), Fedora and
@@ -28,7 +31,7 @@ dry_run=0
 assume_yes=0
 prefix=/usr/local
 
-usage() { sed -n '2,17p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; }
+usage() { sed -n '2,20p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; }
 
 while [ $# -gt 0 ]; do
     case "$1" in
@@ -219,6 +222,32 @@ build_package() {
     fi
 }
 
+# Earlier installs that would get in the way: builds installed with `make install`
+# to /usr/local (found before the package, so they'd keep running), including the
+# program's old name, HeadsetKontrol, and the HeadsetControl that came with it
+remove_old_installs() {
+    local old=() f
+    while IFS= read -r -d '' f; do old+=("$f"); done < <({
+        find /usr/local/bin /usr/local/share/applications /usr/local/share/icons \
+            /usr/local/share/knotifications6 /usr/local/share/locale /usr/local/share/metainfo \
+            /usr/local/lib /usr/local/include \
+            \( -name headroom -o -name headsetkontrol -o -name headsetcontrol \
+               -o -name 'headroom.*' -o -name 'headroom-*' -o -name 'headsetkontrol*' \
+               -o -name 'io.github.detsibli.Headroom*' -o -name 'libheadsetcontrol*' \
+               -o -name 70-headsets.rules \) -print0 -prune 2>/dev/null || true
+        # Per-headset wheel rules the old HeadsetKontrol wrote
+        find /etc/udev/rules.d -maxdepth 1 -name '70-headsetkontrol-wheel-*.rules' -print0 2>/dev/null || true
+    } | sort -zu)
+    [ ${#old[@]} -gt 0 ] || return 0
+    say "Removing an earlier install (${#old[@]} files and folders):"
+    printf '    %s\n' "${old[@]}" >&2
+    as_root rm -rf "${old[@]}"
+    run rm -f "$BUILD/.headroom-local-install"
+    if command -v udevadm >/dev/null; then as_root udevadm control --reload; fi
+    command -v update-desktop-database >/dev/null && as_root update-desktop-database -q /usr/local/share/applications 2>/dev/null || true
+    command -v gtk-update-icon-cache >/dev/null && as_root gtk-update-icon-cache -q -t /usr/local/share/icons/hicolor 2>/dev/null || true
+}
+
 install_package() {
     local file="$1"
     say "Installing $(basename "$file")"
@@ -279,6 +308,7 @@ from_release() {
         fi
     }
 
+    remove_old_installs
     if [ -n "$want" ]; then
         fetch "$want"
         install_package "$dir/$(basename "$want")"
@@ -322,6 +352,7 @@ EOF
 # --uninstall
 
 uninstall() {
+    remove_old_installs
     if [ -f "$BUILD/install_manifest.txt" ] && [ -f "$BUILD/.headroom-local-install" ]; then
         say "Removing the files the --local install put in place"
         while IFS= read -r f; do as_root rm -f "$f"; done < "$BUILD/install_manifest.txt"
@@ -372,6 +403,7 @@ if [ "$mode" = local ] || [ "$family" = other ]; then
     fi
     install_build_deps
     configure_and_build "$prefix"
+    remove_old_installs
     say "Installing to $prefix"
     as_root cmake --install "$BUILD"
     run touch "$BUILD/.headroom-local-install"
@@ -385,5 +417,6 @@ if [ "$mode" = package ]; then
     say "Package: $package"
     exit 0
 fi
+remove_old_installs
 install_package "$package"
 finish

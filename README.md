@@ -5,7 +5,7 @@ A headset app for Linux by [Detsibli](https://github.com/Detsibli), built on [He
 <p align="center">
   <img src="screenshots/headsets.png" width="32%" alt="Every headset with its battery, and profiles">
   <img src="screenshots/headset.png" width="32%" alt="The volume wheel as a Game/Chat dial">
-  <img src="screenshots/headset-settings.png" width="32%" alt="Lights, virtual surround and sidetone, in dark style">
+  <img src="screenshots/headset-settings.png" width="32%" alt="Lights, virtual surround and sidetone">
 </p>
 <p align="center">
   <img src="screenshots/chat-apps.png" width="32%" alt="Voice chat apps that move to Chat on their own">
@@ -53,7 +53,7 @@ The quickest way, on any distribution: download or clone this repository and run
 ./install-headroom.sh
 ```
 
-It reads `/etc/os-release` to see which distribution you run. Then it installs the build tools that are missing, builds a package of your distribution's own kind and installs it with your package manager: a .deb on Debian, Ubuntu and their relatives (Mint, Pop!_OS, KDE neon...), an .rpm on Fedora and its relatives, an Arch package on Arch and its relatives (Manjaro, EndeavourOS, CachyOS...). Your package manager can then update or remove it like anything else.
+It reads `/etc/os-release` to see which distribution you run. Then it installs the build tools that are missing, builds a package of your distribution's own kind and installs it with your package manager: a .deb on Debian, Ubuntu and their relatives (Mint, Pop!_OS, KDE neon...), an .rpm on Fedora and its relatives, an Arch package on Arch and its relatives (Manjaro, EndeavourOS, CachyOS...). Your package manager can then update or remove it like anything else. First it removes earlier installs that would get in the way: builds put in `/usr/local` with `make install`, including ones under Headroom's old name, HeadsetKontrol.
 
 * `--release` skips building: it downloads the matching package from the latest release and checks its checksum. On a distribution without one (openSUSE, Debian, Solus...) it installs the AppImage for you, with a menu entry and the udev rules.
 * `--package-only` builds the package and stops, `--local` builds and installs to `/usr/local` on a distribution it has no recipe for, and `--uninstall` removes what it installed.
@@ -77,7 +77,7 @@ The .deb, .rpm and Arch packages set up access to the headset by themselves. The
 sudo cp 70-headroom.rules /etc/udev/rules.d/ && sudo udevadm control --reload && sudo udevadm trigger
 ```
 
-Then unplug and replug the headset's dongle. If you installed an earlier build with `make install`, uninstall it first: it sits in `/usr/local` and would be found before the package.
+Then unplug and replug the headset's dongle. If you installed an earlier build with `make install`, uninstall it first (or run `./install-headroom.sh --uninstall`): it sits in `/usr/local` and would be found before the package.
 
 ## 2. Building
 ### 2.1 Requirement

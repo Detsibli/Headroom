@@ -29,11 +29,11 @@ struct Shot {
 };
 
 const QList<Shot> Shots = {
-    {u"headsets"_s, QString(), u"light"_s, 0, u"Every headset with its battery, and profiles to switch in one click"_s},
-    {u"headset"_s, u"device"_s, u"light"_s, 0, u"The volume wheel as a Game/Chat dial"_s},
-    {u"headset-settings"_s, u"device"_s, u"dark"_s, 620, u"Lights, virtual surround and sidetone, in dark style"_s},
-    {u"chat-apps"_s, u"chatapps"_s, u"light"_s, 0, u"Voice chat apps that move to Chat on their own"_s},
-    {u"preferences"_s, u"preferences"_s, u"light"_s, 0, u"Battery alerts, start-up and style"_s},
+    {u"headsets"_s, QString(), u"dark"_s, 0, u"Every headset with its battery, and profiles to switch in one click"_s},
+    {u"headset"_s, u"device"_s, u"dark"_s, 0, u"The volume wheel as a Game/Chat dial"_s},
+    {u"headset-settings"_s, u"device"_s, u"dark"_s, 620, u"Lights, virtual surround and sidetone"_s},
+    {u"chat-apps"_s, u"chatapps"_s, u"dark"_s, 0, u"Voice chat apps that move to Chat on their own"_s},
+    {u"preferences"_s, u"preferences"_s, u"dark"_s, 0, u"Battery alerts, start-up and style"_s},
     {u"setup"_s, u"setup:wheel"_s, u"dark"_s, 0, u"A one-time setup on first start"_s},
 };
 
