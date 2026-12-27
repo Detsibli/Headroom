@@ -2,6 +2,17 @@
 
 A headset app for Linux by [Detsibli](https://github.com/Detsibli), built on [HeadsetControl](https://github.com/Sapd/HeadsetControl). It started as a fork of [HeadsetKontrol](https://gitlab.com/TheBill2001/HeadsetKontrol) by Trần Nam Tuấn.
 
+<p align="center">
+  <img src="screenshots/headsets.png" width="32%" alt="Every headset with its battery, and profiles">
+  <img src="screenshots/headset.png" width="32%" alt="The volume wheel as a Game/Chat dial">
+  <img src="screenshots/headset-settings.png" width="32%" alt="Lights, virtual surround and sidetone, in dark style">
+</p>
+<p align="center">
+  <img src="screenshots/chat-apps.png" width="32%" alt="Voice chat apps that move to Chat on their own">
+  <img src="screenshots/preferences.png" width="32%" alt="Battery alerts, start-up and style">
+  <img src="screenshots/setup.png" width="32%" alt="A one-time setup on first start">
+</p>
+
 It is a Qt/KDE app styled after GNOME's libadwaita: rounded cards, a header bar with its own window buttons, and the Adwaita Sans font (taken from GNOME's Flatpak runtime when it isn't installed system-wide). It follows the system's light/dark setting and accent color; Preferences can force light or dark.
 
 Moving from HeadsetKontrol: on its first start Headroom copies HeadsetKontrol's settings, moves its data folder to `~/.local/share/headroom`, and renames its PipeWire configs. The old autostart entry is removed.
@@ -34,10 +45,21 @@ Moving from HeadsetKontrol: on its first start Headroom copies HeadsetKontrol's 
 * Downloaded HeSuVi profiles: `~/.local/share/headroom/hrir/hesuvi/`.
 * Imported profiles: `~/.local/share/headroom/hrir/`.
 
-![Screenshot](screenshot.png)
 
 ## 1. Installing
-Download Headroom from the [Releases page](../../releases). Every format includes HeadsetControl.
+The quickest way, on any distribution: download or clone this repository and run
+
+```bash
+./install-headroom.sh
+```
+
+It reads `/etc/os-release` to see which distribution you run. Then it installs the build tools that are missing, builds a package of your distribution's own kind and installs it with your package manager: a .deb on Debian, Ubuntu and their relatives (Mint, Pop!_OS, KDE neon...), an .rpm on Fedora and its relatives, an Arch package on Arch and its relatives (Manjaro, EndeavourOS, CachyOS...). Your package manager can then update or remove it like anything else.
+
+* `--release` skips building: it downloads the matching package from the latest release and checks its checksum. On a distribution without one (openSUSE, Debian, Solus...) it installs the AppImage for you, with a menu entry and the udev rules.
+* `--package-only` builds the package and stops, `--local` builds and installs to `/usr/local` on a distribution it has no recipe for, and `--uninstall` removes what it installed.
+* `--dry-run` shows every command it would run, and changes nothing.
+
+Or download Headroom from the [Releases page](../../releases) yourself. Every format includes HeadsetControl.
 
 | You use | Download | Install |
 |---|---|---|
@@ -167,7 +189,7 @@ sudo apt install build-essential cmake patch libhidapi-dev libkf6archive-dev \
    sudo make install
    ```
 
-   Or run `install-headroom.sh` (Debian/Ubuntu), which installs the dependencies, then builds and installs everything.
+   Or run `./install-headroom.sh`, which does all of this on any distribution (see Installing above).
 
 ### 2.5 Uninstall.
    ```

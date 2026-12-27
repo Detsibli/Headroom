@@ -62,6 +62,8 @@ public:
     bool busy() const;
     QVariantList profiles() const;
     QVariantList outputDevices() const;
+    /** The audio outputs have been read at least once (a headset's output is known, if it has one). */
+    bool outputDevicesRead() const;
     bool downloading() const;
     double downloadProgress() const;
     QString downloadStatus() const;
@@ -113,6 +115,7 @@ Q_SIGNALS:
 private:
     QVariantList m_profiles;
     QVariantList m_outputDevices;
+    bool m_outputDevicesRead = false;
     int m_hesuviProfileCount = 0;
 
     // filter-chain restarts, coalesced while one is running

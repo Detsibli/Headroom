@@ -34,7 +34,7 @@ bool sentOption(const QString &option)
 
 KConfigGroup headsetGroup()
 {
-    return HeadsetKontrolConfig::instance()->config()->group(u"0x046d"_s).group(u"0x0b1f"_s);
+    return HeadsetKontrolConfig::instance()->config()->group(u"0xf00b"_s).group(u"0xa00c"_s);
 }
 }
 
@@ -82,8 +82,8 @@ private Q_SLOTS:
         QCOMPARE(device->device(), u"Logitech G633/G635/G733/G933/G935"_s);
         QCOMPARE(device->vendor(), u"Logitech"_s);
         QCOMPARE(device->product(), u"G733 Gaming Headset"_s);
-        QCOMPARE(device->vendorId(), u"0x046d"_s);
-        QCOMPARE(device->productId(), u"0x0b1f"_s);
+        QCOMPARE(device->vendorId(), u"0xf00b"_s);
+        QCOMPARE(device->productId(), u"0xa00c"_s);
         QCOMPARE(device->status(), HeadsetControlDevice::Success);
         QCOMPARE(device->capabilities(),
                  HeadsetControlDevice::Capabilities(HeadsetControlDevice::Sidetone | HeadsetControlDevice::Battery | HeadsetControlDevice::Light

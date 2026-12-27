@@ -149,7 +149,7 @@ ColumnLayout {
             // Reading the wheel needs a one-time permission
             ColumnLayout {
                 Layout.fillWidth: true
-                visible: section.gameChat && section.inputState !== DeviceWheel.Active
+                visible: section.gameChat && section.inputState !== DeviceWheel.Active && !(Window.window?.screenshotMode ?? false)
                 spacing: 6
 
                 AdwLabel {

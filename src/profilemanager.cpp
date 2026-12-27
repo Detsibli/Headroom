@@ -11,6 +11,7 @@
 
 #include "devicesurround.h"
 #include "devicewheel.h"
+#include "virtualsurround.h"
 #include "headsetcontrol.h"
 #include "headsetcontroldevice.h"
 #include "headsetkontrolconfig.h"
@@ -53,6 +54,7 @@ ProfileManager::ProfileManager(QObject *parent)
         watchDevices();
         runPendingCommand();
     });
+    connect(VirtualSurround::instance(), &VirtualSurround::outputDevicesChanged, this, &ProfileManager::runPendingCommand);
     watchDevices();
     m_order = readOrder();
     refresh();
@@ -270,7 +272,8 @@ void ProfileManager::applyNext(bool announce)
 void ProfileManager::handleCommand(const QString &command)
 {
     auto manager = instance();
-    if (HeadsetControl::instance()->devices().isEmpty()) {
+    // Surround and Game/Chat need the headset's audio output: wait for the outputs too
+    if (HeadsetControl::instance()->devices().isEmpty() || !VirtualSurround::instance()->outputDevicesRead()) {
         manager->m_pendingCommand = command;
         return;
     }
@@ -288,7 +291,7 @@ void ProfileManager::handleCommand(const QString &command)
 
 void ProfileManager::runPendingCommand()
 {
-    if (!m_pendingCommand.isEmpty() && !HeadsetControl::instance()->devices().isEmpty())
+    if (!m_pendingCommand.isEmpty() && !HeadsetControl::instance()->devices().isEmpty() && VirtualSurround::instance()->outputDevicesRead())
         handleCommand(std::exchange(m_pendingCommand, QString()));
 }
 

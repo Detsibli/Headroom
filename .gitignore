@@ -27,3 +27,6 @@ build/
 
 # Test build (cmake -B build-tests -DBUILD_TESTING=ON)
 build-tests/
+
+# install-headroom.sh builds here
+build-install/

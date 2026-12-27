@@ -38,7 +38,11 @@ void writeConfig()
     config.group(u"UserInterface"_s).writeEntry("SetupDone", true);
     // A profile for --profile
     auto profiles = config.group(u"Profiles"_s);
-    profiles.writeEntry("Order", QStringList{u"Profile-calls"_s});
+    profiles.writeEntry("Order", QStringList{u"Profile-calls"_s, u"Profile-gaming"_s});
+    auto gaming = profiles.group(u"Profile-gaming"_s);
+    gaming.writeEntry("Name", u"Gaming"_s);
+    gaming.writeEntry("WheelMode", u"game-chat"_s);
+    gaming.writeEntry("Surround", true);
     auto calls = profiles.group(u"Profile-calls"_s);
     calls.writeEntry("Name", u"Calls"_s);
     calls.writeEntry("Icon", u"call-start"_s);
@@ -104,6 +108,14 @@ private Q_SLOTS:
     {
         QVERIFY(QFile::exists(App));
         QVERIFY(TestEnv::haveSessionBus());
+        // The real program reads the real /sys/class/input: in Game/Chat mode it
+        // would grab a wheel with the fake headset's IDs, so no real one may have them
+        const QDir inputs(u"/sys/class/input"_s);
+        for (const auto &entry : inputs.entryList({u"event*"_s}, QDir::Dirs | QDir::System)) {
+            QFile vendor(inputs.filePath(entry) + u"/device/id/vendor"_s), product(inputs.filePath(entry) + u"/device/id/product"_s);
+            if (vendor.open(QIODevice::ReadOnly) && product.open(QIODevice::ReadOnly))
+                QVERIFY2(!(vendor.readAll().trimmed() == "f00b" && product.readAll().trimmed() == "a00c"), "A real input device has the fake headset's IDs");
+        }
         FakeAudio::reset();
         FakeHeadset::setDevices({FakeHeadset::g733()});
         writeConfig();
@@ -206,7 +218,7 @@ private Q_SLOTS:
         // A shortcut: switch the wheel to Game/Chat
         const auto wheel = run({u"--wheel-mode"_s, u"game-chat"_s});
         QCOMPARE(wheel.exitCode, 0);
-        QTRY_COMPARE(FakeAudio::defaultSink(), u"headsetkontrol-game-046d-0b1f"_s);
+        QTRY_COMPARE(FakeAudio::defaultSink(), u"headsetkontrol-game-f00b-a00c"_s);
 
         // And a profile, by name: back to Volume, lights off
         FakeHeadset::clearLog();
@@ -221,6 +233,26 @@ private Q_SLOTS:
         QVERIFY(running.waitForFinished(10000));
         const QStringList errors = qmlErrors(QString::fromUtf8(running.readAll()));
         QVERIFY2(errors.isEmpty(), qPrintable(errors.join(u'\n')));
+    }
+
+    void profileOnStartUp()
+    {
+        // Started with a profile (autostart, a shortcut): surround and Game/Chat come
+        // on too, not just the lights. It waits for the headset's audio output first.
+        const QString config = TestEnv::filterChainDir();
+        QDir(config).removeRecursively();
+        QProcess app;
+        app.setProcessChannelMode(QProcess::MergedChannels);
+        app.start(App, {u"--profile"_s, u"gaming"_s});
+        QVERIFY(app.waitForStarted());
+        QTRY_VERIFY(QFile::exists(config + u"/headroom-gamechat-f00b-a00c.conf"_s));
+        QTRY_VERIFY(QFile::exists(config + u"/headroom-surround-f00b-a00c.conf"_s));
+        QTRY_COMPARE(FakeAudio::defaultSink(), u"headsetkontrol-game-f00b-a00c"_s);
+        app.terminate();
+        QVERIFY(app.waitForFinished(10000));
+
+        QDir(config).removeRecursively();
+        FakeAudio::reset();
     }
 
     // What ships with it ----------------------------------------------------------------

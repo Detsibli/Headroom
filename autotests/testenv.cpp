@@ -259,8 +259,8 @@ QJsonObject FakeHeadset::g733(int level, const QString &status)
         {u"device"_s, u"Logitech G633/G635/G733/G933/G935"_s},
         {u"vendor"_s, u"Logitech"_s},
         {u"product"_s, u"G733 Gaming Headset"_s},
-        {u"id_vendor"_s, u"0x046d"_s},
-        {u"id_product"_s, u"0x0b1f"_s},
+        {u"id_vendor"_s, u"0xf00b"_s},
+        {u"id_product"_s, u"0xa00c"_s},
         {u"capabilities"_s, QJsonArray{u"CAP_SIDETONE"_s, u"CAP_BATTERY_STATUS"_s, u"CAP_LIGHTS"_s, u"CAP_LIGHT_COLOR"_s}},
         {u"battery"_s, battery},
     };
@@ -332,7 +332,7 @@ void FakeAudio::reset()
         {u"index"_s, 50},
         {u"name"_s, QString::fromLatin1(HeadsetSink)},
         {u"description"_s, u"G733 Gaming Headset Analog Stereo"_s},
-        {u"properties"_s, QJsonObject{{u"device.vendor.id"_s, u"0x046d"_s}, {u"device.product.id"_s, u"0x0b1f"_s}}},
+        {u"properties"_s, QJsonObject{{u"device.vendor.id"_s, u"0xf00b"_s}, {u"device.product.id"_s, u"0xa00c"_s}}},
     };
     QJsonObject speakers{
         {u"index"_s, 51},

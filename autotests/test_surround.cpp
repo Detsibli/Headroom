@@ -20,13 +20,13 @@ using namespace Qt::Literals::StringLiterals;
 
 namespace
 {
-const QString Key = u"046d-0b1f"_s;
-const QString SurroundSink = u"effect_input.headsetkontrol-surround-046d-0b1f"_s;
-const QString SurroundStream = u"effect_output.headsetkontrol-surround-046d-0b1f"_s;
+const QString Key = u"f00b-a00c"_s;
+const QString SurroundSink = u"effect_input.headsetkontrol-surround-f00b-a00c"_s;
+const QString SurroundStream = u"effect_output.headsetkontrol-surround-f00b-a00c"_s;
 
 QString configPath()
 {
-    return TestEnv::filterChainDir() + u"/headroom-surround-046d-0b1f.conf"_s;
+    return TestEnv::filterChainDir() + u"/headroom-surround-f00b-a00c.conf"_s;
 }
 
 QString readFile(const QString &path)
@@ -208,7 +208,7 @@ private Q_SLOTS:
     {
         m_surround->setMakeDefault(false);
         m_surround->setOutputDevice(QString::fromLatin1(FakeAudio::SpeakerSink));
-        auto group = HeadsetKontrolConfig::instance()->config()->group(u"0x046d"_s).group(u"0x0b1f"_s);
+        auto group = HeadsetKontrolConfig::instance()->config()->group(u"0xf00b"_s).group(u"0xa00c"_s);
         QCOMPARE(group.readEntry("SurroundMakeDefault", true), false);
         QCOMPARE(group.readEntry("SurroundOutputDevice", QString()), QString::fromLatin1(FakeAudio::SpeakerSink));
     }
@@ -397,7 +397,7 @@ private Q_SLOTS:
 
         m_surround->setEnabled(true);
         QTRY_VERIFY(idle());
-        const QString config = hostConfig + u"/pipewire/filter-chain.conf.d/headroom-surround-046d-0b1f.conf"_s;
+        const QString config = hostConfig + u"/pipewire/filter-chain.conf.d/headroom-surround-f00b-a00c.conf"_s;
         QVERIFY(QFile::exists(config));
         QVERIFY(!QFile::exists(configPath()));
 

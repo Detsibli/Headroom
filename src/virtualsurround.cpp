@@ -378,12 +378,19 @@ void VirtualSurround::refreshOutputDevices()
             }
         }
 
-        if (m_outputDevices == list)
+        // The first time counts even with nothing new: what waited for it can go on
+        if (m_outputDevices == list && m_outputDevicesRead)
             return;
         m_outputDevices = list;
+        m_outputDevicesRead = true;
         Q_EMIT outputDevicesChanged();
     });
     process->start(u"pactl"_s, {u"-f"_s, u"json"_s, u"list"_s, u"sinks"_s});
+}
+
+bool VirtualSurround::outputDevicesRead() const
+{
+    return m_outputDevicesRead;
 }
 
 QString VirtualSurround::findSinkFor(const QString &vendorId, const QString &productId) const

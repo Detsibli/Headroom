@@ -238,7 +238,7 @@ private Q_SLOTS:
         const QString id = ProfileManager::instance()->addPreset(u"gaming"_s);
         ProfileManager::instance()->apply(id);
         QCOMPARE(m_device->wheel()->mode(), DeviceWheel::GameChat);
-        QTRY_COMPARE(FakeAudio::defaultSink(), u"headsetkontrol-game-046d-0b1f"_s);
+        QTRY_COMPARE(FakeAudio::defaultSink(), u"headsetkontrol-game-f00b-a00c"_s);
         QTRY_COMPARE(ProfileManager::instance()->activeId(), id);
     }
 
@@ -259,9 +259,9 @@ private Q_SLOTS:
         QTRY_COMPARE(FakeAudio::defaultSink(), QString::fromLatin1(FakeAudio::HeadsetSink));
 
         ProfileManager::instance()->apply(id);
-        QTRY_COMPARE(FakeAudio::defaultSink(), u"headsetkontrol-game-046d-0b1f"_s);
+        QTRY_COMPARE(FakeAudio::defaultSink(), u"headsetkontrol-game-f00b-a00c"_s);
         QTRY_VERIFY(idle(m_device));
-        QCOMPARE(FakeAudio::streamSinkByNodeName(u"headsetkontrol-game-046d-0b1f-output"_s), u"effect_input.headsetkontrol-surround-046d-0b1f"_s);
+        QCOMPARE(FakeAudio::streamSinkByNodeName(u"headsetkontrol-game-f00b-a00c-output"_s), u"effect_input.headsetkontrol-surround-f00b-a00c"_s);
     }
 
     void appliesToEveryHeadset()
@@ -269,7 +269,7 @@ private Q_SLOTS:
         TestEnv::stopHeadsets();
         FakeHeadset::setDevices({FakeHeadset::g733(), FakeHeadset::wired()});
         QVERIFY(TestEnv::startHeadsets(2));
-        m_device = HeadsetControl::instance()->getDevice(u"0x046d"_s, u"0x0b1f"_s);
+        m_device = HeadsetControl::instance()->getDevice(u"0xf00b"_s, u"0xa00c"_s);
         auto wired = HeadsetControl::instance()->getDevice(u"0x1038"_s, u"0x12b3"_s);
         m_device->setSidetone(10);
         const QString id = ProfileManager::instance()->saveCurrent(u"Ten"_s);

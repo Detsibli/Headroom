@@ -19,8 +19,8 @@ using namespace Qt::Literals::StringLiterals;
 
 namespace
 {
-const QString GameSink = u"headsetkontrol-game-046d-0b1f"_s;
-const QString ChatSink = u"headsetkontrol-chat-046d-0b1f"_s;
+const QString GameSink = u"headsetkontrol-game-f00b-a00c"_s;
+const QString ChatSink = u"headsetkontrol-chat-f00b-a00c"_s;
 
 QVariantMap listed(const QString &key)
 {

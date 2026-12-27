@@ -111,6 +111,18 @@ target_compile_definitions(test_app PRIVATE HEADROOM_APP_BINARY="$<TARGET_FILE:h
 add_dependencies(test_app headroom)
 set_tests_properties(test_app PROPERTIES TIMEOUT 600)
 
+# The screenshots in screenshots/, taken the same way (not a test):
+#   cmake --build build-tests --target screenshots
+add_executable(headroom_screenshots screenshots.cpp)
+target_link_libraries(headroom_screenshots PRIVATE headroom_testlib)
+target_compile_definitions(headroom_screenshots PRIVATE HEADROOM_APP_BINARY="$<TARGET_FILE:headroom>")
+add_dependencies(headroom_screenshots headroom)
+add_custom_target(screenshots
+    COMMAND ${DBUS_RUN_SESSION} --config-file=${CMAKE_CURRENT_SOURCE_DIR}/dbus-session.conf -- $<TARGET_FILE:headroom_screenshots> ${CMAKE_SOURCE_DIR}/screenshots
+    DEPENDS headroom_screenshots
+    COMMENT "Taking screenshots into screenshots/"
+    USES_TERMINAL)
+
 # The files that ship, checked by the tools distributions and Flathub use
 find_program(DESKTOP_FILE_VALIDATE desktop-file-validate)
 if(DESKTOP_FILE_VALIDATE)
@@ -133,3 +145,8 @@ foreach(script install-headroom.sh packaging/appimage/build-appimage.sh packagin
     string(MAKE_C_IDENTIFIER ${script} name)
     add_test(NAME script_${name} COMMAND ${BASH} -n ${CMAKE_SOURCE_DIR}/${script})
 endforeach()
+find_package(Git QUIET)
+if(GIT_FOUND)
+    add_test(NAME scripts_executable COMMAND ${BASH} ${CMAKE_CURRENT_SOURCE_DIR}/check-executable.sh ${CMAKE_SOURCE_DIR})
+endif()
+add_test(NAME install_script_distros COMMAND ${BASH} ${CMAKE_CURRENT_SOURCE_DIR}/check-install-script.sh ${CMAKE_SOURCE_DIR})

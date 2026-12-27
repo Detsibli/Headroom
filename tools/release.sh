@@ -11,16 +11,32 @@ if ! [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
     exit 1
 fi
 current=$(sed -n 's/^project(Headroom VERSION \([0-9.]*\).*/\1/p' CMakeLists.txt)
-if [ "$(printf '%s\n%s\n' "$current" "$version" | sort -V | tail -n1)" != "$version" ] || [ "$current" = "$version" ]; then
-    echo "The version is $current now; the new one has to be higher." >&2
+if git rev-parse -q --verify "refs/tags/v$version" >/dev/null; then
+    echo "Tag v$version already exists." >&2
     exit 1
 fi
 if ! git diff --quiet || ! git diff --cached --quiet; then
     echo "Commit or stash your changes first." >&2
     exit 1
 fi
-if git rev-parse -q --verify "refs/tags/v$version" >/dev/null; then
-    echo "Tag v$version already exists." >&2
+publish() {
+    echo "Publish it with:"
+    echo "    git push origin $(git branch --show-current) v$version"
+}
+
+# The version that's already set, never released yet (the first release): just tag it
+if [ "$current" = "$version" ]; then
+    if ! grep -q "<release version=\"$version\"" io.github.detsibli.Headroom.metainfo.xml; then
+        echo "io.github.detsibli.Headroom.metainfo.xml has no <release> for $version." >&2
+        exit 1
+    fi
+    git tag -a "v$version" -m "Headroom $version"
+    echo "Version $version is tagged v$version."
+    publish
+    exit 0
+fi
+if [ "$(printf '%s\n%s\n' "$current" "$version" | sort -V | tail -n1)" != "$version" ]; then
+    echo "The version is $current now; the new one has to be higher." >&2
     exit 1
 fi
 
@@ -33,5 +49,4 @@ git commit -q -m "Release $version"
 git tag -a "v$version" -m "Headroom $version"
 
 echo "Version $version is committed and tagged v$version."
-echo "Publish it with:"
-echo "    git push origin $(git branch --show-current) v$version"
+publish

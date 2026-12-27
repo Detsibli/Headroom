@@ -21,11 +21,11 @@ jobs:
         # sanitizers: AddressSanitizer and UndefinedBehaviorSanitizer catch use after
         # free and uninitialized values that only crash now and then
         variant: [plain, sanitizers]
-    # Privileged with the host's /dev and kernel modules, for the wheel test's
-    # pretend input device (/dev/uinput); without it, that one test is skipped
+    # Privileged (it sees the host's devices) with its kernel modules, for the
+    # wheel test's pretend input device (/dev/uinput); without it, that one test is skipped
     container:
       image: ubuntu:26.04
-      options: --privileged -v /dev:/dev -v /lib/modules:/lib/modules:ro
+      options: --privileged -v /lib/modules:/lib/modules:ro
     env:
       DEBIAN_FRONTEND: noninteractive
     steps:
@@ -48,7 +48,7 @@ jobs:
             qml6-module-org-kde-kirigamiaddons-statefulapp \
             dbus python3 desktop-file-utils appstream udev kmod fonts-dejavu-core
 
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Build
         shell: bash
@@ -70,7 +70,7 @@ jobs:
           export ASAN_OPTIONS=detect_leaks=0 UBSAN_OPTIONS=print_stacktrace=1 QTEST_DISABLE_STACK_DUMP=1
           HEADROOM_TEST_UINPUT=1 ctest --output-on-failure -j2 --timeout 900
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: failure()
         with:
           name: test-log-${{ matrix.variant }}
@@ -106,7 +106,7 @@ jobs:
             qml6-module-org-kde-kirigamiaddons-statefulapp \
             qml6-module-qtquick-dialogs qml6-module-qtquick-templates
 
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Read the version
         id: version
@@ -146,13 +146,13 @@ jobs:
         if: matrix.release == env.APPIMAGE_FROM
         run: QT_QPA_PLATFORM=offscreen APPIMAGE_EXTRACT_AND_RUN=1 ./appimage/Headroom-*-x86_64.AppImage --version
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: deb-ubuntu${{ matrix.release }}
           path: build/headroom_*.deb
           if-no-files-found: error
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: matrix.release == env.APPIMAGE_FROM
         with:
           name: appimage
@@ -177,7 +177,7 @@ jobs:
             kf6-kconfig-devel kf6-kdbusaddons-devel kf6-knotifications-devel kf6-kiconthemes-devel \
             kf6-kstatusnotifieritem-devel kf6-knotifyconfig-devel kf6-karchive-devel
 
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Build
         run: |
@@ -193,7 +193,7 @@ jobs:
           dnf install -y ./build/headroom-*.rpm
           QT_QPA_PLATFORM=offscreen headroom --version
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: rpm
           path: build/headroom-*.rpm
@@ -207,7 +207,7 @@ jobs:
       - name: Install build tools
         run: pacman -Syu --noconfirm --needed base-devel git
 
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Build the package
         run: |
@@ -225,7 +225,7 @@ jobs:
           QT_QPA_PLATFORM=offscreen headroom --version
           cp "$work"/headroom-*.pkg.tar.zst "$GITHUB_WORKSPACE/"
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: arch
           path: headroom-*.pkg.tar.zst
@@ -244,7 +244,7 @@ jobs:
           dnf install -y flatpak flatpak-builder git
           flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
 
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Build the bundle
         run: |
@@ -254,7 +254,7 @@ jobs:
           flatpak build-bundle repo "Headroom-$version-x86_64.flatpak" io.github.detsibli.Headroom \
             --runtime-repo=https://dl.flathub.org/repo/flathub.flatpakrepo
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: flatpak
           path: Headroom-*.flatpak
@@ -265,7 +265,7 @@ jobs:
     name: Source tarball
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Make the tarball
         run: |
@@ -279,7 +279,7 @@ jobs:
           echo "$hcsum  dist/headroom-$version/3rdparty/HeadsetControl-$hc.tar.gz" | sha256sum -c -
           tar -C dist -czf "headroom-$version-source.tar.gz" "headroom-$version"
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: source
           path: headroom-*-source.tar.gz
@@ -294,17 +294,19 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           path: dist
           merge-multiple: true
 
       - name: Make the AUR PKGBUILD for this release
+        # A nice extra: the release goes out without it
+        continue-on-error: true
         run: |
           version="${GITHUB_REF_NAME#v}"
-          curl -fsSL -o source.tar.gz "https://github.com/$GITHUB_REPOSITORY/archive/refs/tags/$GITHUB_REF_NAME.tar.gz"
+          curl -fsSL --retry 3 -o source.tar.gz "https://github.com/$GITHUB_REPOSITORY/archive/refs/tags/$GITHUB_REF_NAME.tar.gz"
           sum=$(sha256sum source.tar.gz | cut -d' ' -f1)
           sed -e "s/^pkgver=.*/pkgver=$version/" \
               -e "s/^pkgrel=.*/pkgrel=1/" \

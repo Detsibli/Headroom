@@ -30,8 +30,28 @@
   <url type="bugtracker">https://github.com/Detsibli/Headroom/issues</url>
   <screenshots>
     <screenshot type="default">
-      <caption>Your headsets and profiles</caption>
-      <image>https://raw.githubusercontent.com/Detsibli/Headroom/main/screenshot.png</image>
+      <caption>Every headset with its battery, and profiles to switch in one click</caption>
+      <image type="source" width="1280" height="1760">https://raw.githubusercontent.com/Detsibli/Headroom/main/screenshots/headsets.png</image>
+    </screenshot>
+    <screenshot>
+      <caption>The volume wheel as a Game/Chat dial</caption>
+      <image type="source" width="1280" height="1760">https://raw.githubusercontent.com/Detsibli/Headroom/main/screenshots/headset.png</image>
+    </screenshot>
+    <screenshot>
+      <caption>Lights, virtual surround and sidetone, in dark style</caption>
+      <image type="source" width="1280" height="1760">https://raw.githubusercontent.com/Detsibli/Headroom/main/screenshots/headset-settings.png</image>
+    </screenshot>
+    <screenshot>
+      <caption>Voice chat apps that move to Chat on their own</caption>
+      <image type="source" width="1280" height="1760">https://raw.githubusercontent.com/Detsibli/Headroom/main/screenshots/chat-apps.png</image>
+    </screenshot>
+    <screenshot>
+      <caption>Battery alerts, start-up and style</caption>
+      <image type="source" width="1280" height="1760">https://raw.githubusercontent.com/Detsibli/Headroom/main/screenshots/preferences.png</image>
+    </screenshot>
+    <screenshot>
+      <caption>A one-time setup on first start</caption>
+      <image type="source" width="1280" height="1760">https://raw.githubusercontent.com/Detsibli/Headroom/main/screenshots/setup.png</image>
     </screenshot>
   </screenshots>
   <content_rating type="oars-1.1"/>

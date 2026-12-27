@@ -19,17 +19,17 @@ using namespace Qt::Literals::StringLiterals;
 
 namespace
 {
-const QString GameSink = u"headsetkontrol-game-046d-0b1f"_s;
-const QString ChatSink = u"headsetkontrol-chat-046d-0b1f"_s;
-const QString GameStream = u"headsetkontrol-game-046d-0b1f-output"_s;
-const QString ChatStream = u"headsetkontrol-chat-046d-0b1f-output"_s;
-const QString SurroundSink = u"effect_input.headsetkontrol-surround-046d-0b1f"_s;
+const QString GameSink = u"headsetkontrol-game-f00b-a00c"_s;
+const QString ChatSink = u"headsetkontrol-chat-f00b-a00c"_s;
+const QString GameStream = u"headsetkontrol-game-f00b-a00c-output"_s;
+const QString ChatStream = u"headsetkontrol-chat-f00b-a00c-output"_s;
+const QString SurroundSink = u"effect_input.headsetkontrol-surround-f00b-a00c"_s;
 const QString Headset = QString::fromLatin1(FakeAudio::HeadsetSink);
 const QString Speakers = QString::fromLatin1(FakeAudio::SpeakerSink);
 
 QString configPath()
 {
-    return TestEnv::filterChainDir() + u"/headroom-gamechat-046d-0b1f.conf"_s;
+    return TestEnv::filterChainDir() + u"/headroom-gamechat-f00b-a00c.conf"_s;
 }
 
 QString readFile(const QString &path)
@@ -42,7 +42,7 @@ QString readFile(const QString &path)
 
 KConfigGroup headsetGroup()
 {
-    return HeadsetKontrolConfig::instance()->config()->group(u"0x046d"_s).group(u"0x0b1f"_s);
+    return HeadsetKontrolConfig::instance()->config()->group(u"0xf00b"_s).group(u"0xa00c"_s);
 }
 
 bool idle()
@@ -478,7 +478,7 @@ private Q_SLOTS:
         auto wired = FakeHeadset::wired();
         FakeHeadset::setDevices({wired, FakeHeadset::g733()});
         QVERIFY(TestEnv::startHeadsets(2));
-        m_device = HeadsetControl::instance()->getDevice(u"0x046d"_s, u"0x0b1f"_s);
+        m_device = HeadsetControl::instance()->getDevice(u"0xf00b"_s, u"0xa00c"_s);
         m_wheel = m_device->wheel();
         QTRY_VERIFY(!m_device->surround()->target().isEmpty());
         m_device->setPrimary();
@@ -492,10 +492,10 @@ private Q_SLOTS:
     void permissionCommandIsForThisHeadset()
     {
         const QString command = m_wheel->permissionCommand();
-        QVERIFY(command.contains(u"ATTRS{idVendor}==\"046d\""_s));
-        QVERIFY(command.contains(u"ATTRS{idProduct}==\"0b1f\""_s));
+        QVERIFY(command.contains(u"ATTRS{idVendor}==\"f00b\""_s));
+        QVERIFY(command.contains(u"ATTRS{idProduct}==\"a00c\""_s));
         QVERIFY(command.contains(u"TAG+=\"uaccess\""_s));
-        QVERIFY(command.contains(u"/etc/udev/rules.d/70-headroom-wheel-046d-0b1f.rules"_s));
+        QVERIFY(command.contains(u"/etc/udev/rules.d/70-headroom-wheel-f00b-a00c.rules"_s));
         QVERIFY(command.contains(u"udevadm control --reload"_s));
     }
 

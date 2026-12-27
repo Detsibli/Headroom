@@ -274,7 +274,11 @@ StatefulApplication.StatefulWindow {
     }
 
     // Used by HEADROOM_SCREENSHOT (see main.cpp)
+    // Set for screenshots (HEADROOM_SCREENSHOT): hides notices about the fake headset behind them
+    property bool screenshotMode: false
+
     function screenshotSetup(scheme, show, scroll) {
+        root.screenshotMode = true;
         Adw.scheme = scheme;
         // "setup:<step>" shows that step of the one-time setup
         if (show.startsWith("setup")) {
@@ -291,7 +295,9 @@ StatefulApplication.StatefulWindow {
             root.openDevice(HeadsetControl.devices[0]);
         if (show === "back")
             backTimer.start();
-        stack.currentItem.scrollTo(scroll);
+        // A page just opened has no height yet: scroll once it's laid out
+        scrollShot.scroll = scroll;
+        scrollShot.start();
         if (show === "preferences")
             preferences.open();
         else if (show === "about")
@@ -309,6 +315,13 @@ StatefulApplication.StatefulWindow {
         sourceComponent: ChatAppsDialog {
             Component.onCompleted: open()
         }
+    }
+
+    Timer {
+        id: scrollShot
+        property int scroll: 0
+        interval: 400
+        onTriggered: stack.currentItem.scrollTo(scroll)
     }
 
     Timer {
