@@ -40,6 +40,10 @@ StatefulApplication.StatefulWindow {
         configurationView: SettingsView {
             id: settingsView
             shortcutModel: app.shortcutsModel
+            onPreferencesRequested: {
+                root.restore();
+                preferences.open();
+            }
         }
     }
 

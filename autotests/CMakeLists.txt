@@ -103,6 +103,7 @@ headroom_add_test(test_config)
 headroom_add_test(test_migration)
 headroom_add_test(test_processqueue)
 headroom_add_test(test_osd)
+headroom_add_test(test_tray)
 headroom_add_test(test_wheelinput)
 
 # The real program, end to end

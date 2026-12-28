@@ -2,11 +2,14 @@ import QtQuick
 import org.kde.kirigami as Kirigami
 import org.kde.kirigamiaddons.settings as KirigamiSettings
 
-// KDE's keyboard shortcut editor, opened from Preferences
+// KDE's keyboard shortcut editor, opened from Preferences. KDE's standard
+// "Configure" action (the tray menu's Preferences) opens it with no page named:
+// that asks for Preferences instead.
 KirigamiSettings.ConfigurationView {
     id: settingsView
 
     property var shortcutModel
+    signal preferencesRequested
 
     modules: [
         KirigamiSettings.ConfigurationModule {
@@ -21,6 +24,10 @@ KirigamiSettings.ConfigurationView {
     ]
 
     function open(defaultModule = '') {
+        if (defaultModule === '') {
+            settingsView.preferencesRequested();
+            return;
+        }
         const component = Qt.createComponent('org.kde.kirigamiaddons.settings.private', 'ConfigWindow');
         if (component.status === Component.Failed) {
             console.error(component.errorString());
