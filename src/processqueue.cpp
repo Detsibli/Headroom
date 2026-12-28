@@ -84,12 +84,14 @@ void ProcessQueue::start()
             p_process->deleteLater();
         });
 
-        connect(p_process, &QProcess::destroyed, this, [=]() {
-            if (m_queue.isEmpty()) {
-                stop();
-            } else {
+        // A run is cleaned up a moment after it ends, and on a busy machine the
+        // next one may have started by then: never stop that one here, or what
+        // it was sending (a setting) is lost. Only an idle queue is no longer running
+        connect(p_process, &QProcess::destroyed, this, [this]() {
+            if (!m_queue.isEmpty())
                 start();
-            }
+            else if (runningProcess() == 0)
+                setRunning(false);
         });
 
         setRunning(true);

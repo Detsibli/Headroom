@@ -102,6 +102,27 @@ private Q_SLOTS:
         QCOMPARE(output.count(), 1);
     }
 
+    void aRunStartedJustAsTheLastEndsIsKept()
+    {
+        // A run that's added before the finished one is cleaned up, as a busy
+        // machine does it, still runs to the end: here it carries a setting
+        ProcessQueue queue;
+        QSignalSpy errors(&queue, &ProcessQueue::errorOccurred);
+        QSignalSpy output(&queue, &ProcessQueue::outputReady);
+        connect(&queue, &ProcessQueue::outputReady, this, [&queue](const QByteArray &data) {
+            if (data == "first\n") {
+                queue.addProcess(u"sh"_s, {u"-c"_s, u"sleep 0.2; echo second"_s});
+                queue.start();
+            }
+        });
+        queue.addProcess(u"sh"_s, {u"-c"_s, u"echo first"_s});
+        queue.start();
+        QTRY_COMPARE(output.count(), 2);
+        QCOMPARE(output.at(1).first().toByteArray(), QByteArray("second\n"));
+        QCOMPARE(errors.count(), 0);
+        QTRY_VERIFY(!queue.isRunning());
+    }
+
     void stopEndsWhatIsRunning()
     {
         ProcessQueue queue;
