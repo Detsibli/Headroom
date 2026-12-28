@@ -152,6 +152,38 @@ private Q_SLOTS:
         QTRY_COMPARE(FakeAudio::streamSink(app), GameSink);
     }
 
+    void unmarkingWhileTheMoveIsSlow()
+    {
+        // The streams are listed while the move to Chat is still under way:
+        // that old listing mustn't make Headroom think it's still in Game
+        const int app = FakeAudio::addStream(u"My Radio"_s, u"radiotray"_s, GameSink);
+        QTRY_VERIFY(!listed(u"radiotray"_s).isEmpty());
+        auto state = FakeAudio::state();
+        state[u"slowMoves"_s] = 0.6;
+        FakeAudio::write(state);
+        ChatRouter::instance()->setAppIsChat(u"radiotray"_s, true);
+        ChatRouter::instance()->refresh();
+        QTRY_COMPARE_WITH_TIMEOUT(FakeAudio::streamSink(app), ChatSink, 5000);
+        ChatRouter::instance()->setAppIsChat(u"radiotray"_s, false);
+        QTRY_COMPARE_WITH_TIMEOUT(FakeAudio::streamSink(app), GameSink, 5000);
+    }
+
+    void markingAndUnmarkingQuickly()
+    {
+        // Two moves of one stream in a row: it ends where the last one says
+        auto state = FakeAudio::state();
+        state[u"slowMoves"_s] = 0.3;
+        FakeAudio::write(state);
+        const int app = FakeAudio::addStream(u"My Radio"_s, u"radiotray"_s, GameSink);
+        QTRY_VERIFY(!listed(u"radiotray"_s).isEmpty());
+        ChatRouter::instance()->setAppIsChat(u"radiotray"_s, true);
+        ChatRouter::instance()->setAppIsChat(u"radiotray"_s, false);
+        ChatRouter::instance()->setAppIsChat(u"radiotray"_s, true);
+        QTest::qWait(1500);
+        QCOMPARE(FakeAudio::streamSink(app), ChatSink);
+        QTRY_VERIFY(listed(u"radiotray"_s).value(u"inChat"_s).toBool());
+    }
+
     void unmarkingRemovesEveryMatchingEntry()
     {
         // "discord" on the list matches the app "Discord Canary" (binary discordcanary)

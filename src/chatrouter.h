@@ -70,12 +70,23 @@ private:
     bool m_refreshing = false;
     bool m_refreshAgain = false;
 
+    // Moves Headroom asked for, by stream, until a listing shows how they went.
+    // A listing taken while one was under way still says where it was before.
+    struct Move {
+        QString sink; // where it should end up
+        QString running; // the move under way, if any: one at a time, in order
+        quint64 doneAt = 0; // when the last one ended, on m_clock
+    };
+    QHash<int, Move> m_moves;
+    quint64 m_clock = 0;
+
     void startWatching();
     void onSubscribeOutput();
-    void onListed(const QByteArray &sinksJson, const QByteArray &inputsJson);
+    void onListed(const QByteArray &sinksJson, const QByteArray &inputsJson, quint64 listedAt);
     /** Moves the app's streams between its headset's Game and Chat outputs. */
     void moveApp(const QString &key, bool toChat);
     void move(int index, const QString &sink);
+    void startMove(int index, const QString &sink);
 
     bool isChatApp(const Stream &stream) const;
     static QString chatSinkFor(const QString &gameSink);

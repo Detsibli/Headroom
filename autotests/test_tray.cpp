@@ -114,6 +114,18 @@ private Q_SLOTS:
         QTRY_COMPARE(snapshot(), m_colored);
     }
 
+    void tellsThePanel()
+    {
+        // Plasma looks again only when the tray item says its icon changed
+        QVERIFY(QDBusConnection::sessionBus().connect(m_watcher.item, u"/StatusNotifierItem"_s, u"org.kde.StatusNotifierItem"_s, u"NewIcon"_s, this, SLOT(onNewIcon())));
+        for (const auto &style : {u"monochrome"_s, u"colored"_s, u"monochrome"_s, u"colored"_s}) {
+            const int before = m_newIcons;
+            HeadsetKontrolConfig::instance()->setTrayIconStyle(style);
+            QTRY_VERIFY2(m_newIcons > before, qPrintable(style));
+        }
+        QDBusConnection::sessionBus().disconnect(m_watcher.item, u"/StatusNotifierItem"_s, u"org.kde.StatusNotifierItem"_s, u"NewIcon"_s, this, SLOT(onNewIcon()));
+    }
+
     // Preferences, clicked with the mouse as you would
     void preferencesButtons()
     {
@@ -174,7 +186,16 @@ private Q_SLOTS:
         }
     }
 
+public Q_SLOTS:
+    // Not a test: QtTest runs only private slots
+    void onNewIcon()
+    {
+        ++m_newIcons;
+    }
+
 private:
+    int m_newIcons = 0;
+
     KStatusNotifierItem *tray() const
     {
         return m_app->findChild<KStatusNotifierItem *>();

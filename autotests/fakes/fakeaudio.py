@@ -110,6 +110,10 @@ def pactl(args):
         return 0
 
     if command == "move-sink-input":
+        # A busy sound server: the move lands a while after it's asked for
+        delay = read_only().get("slowMoves", 0)
+        if delay:
+            time.sleep(delay)
         with State() as state:
             stream = next((i for i in state["inputs"] if str(i["index"]) == args[1]), None)
             sink = sink_by_name(state, args[2])

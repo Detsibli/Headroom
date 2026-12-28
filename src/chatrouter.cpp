@@ -116,9 +116,10 @@ void ChatRouter::refresh()
         const QByteArray sinksJson = sinks->readAllStandardOutput();
 
         auto inputs = new QProcess(this);
-        connect(inputs, &QProcess::finished, this, [this, inputs, sinksJson]() {
+        const quint64 listedAt = ++m_clock;
+        connect(inputs, &QProcess::finished, this, [this, inputs, sinksJson, listedAt]() {
             inputs->deleteLater();
-            onListed(sinksJson, inputs->readAllStandardOutput());
+            onListed(sinksJson, inputs->readAllStandardOutput(), listedAt);
             m_refreshing = false;
             if (std::exchange(m_refreshAgain, false))
                 refresh();
@@ -128,7 +129,7 @@ void ChatRouter::refresh()
     sinks->start(u"pactl"_s, {u"-f"_s, u"json"_s, u"list"_s, u"sinks"_s});
 }
 
-void ChatRouter::onListed(const QByteArray &sinksJson, const QByteArray &inputsJson)
+void ChatRouter::onListed(const QByteArray &sinksJson, const QByteArray &inputsJson, quint64 listedAt)
 {
     QHash<int, QString> sinkNames;
     QSet<QString> chatSinks;
@@ -165,6 +166,13 @@ void ChatRouter::onListed(const QByteArray &sinksJson, const QByteArray &inputsJ
         Stream stream;
         stream.index = input.value(u"index"_s).toInt(-1);
         stream.sink = sinkNames.value(input.value(u"sink"_s).toInt(-1));
+        if (auto move = m_moves.find(stream.index); move != m_moves.end()) {
+            // Listed after the move ended: this is how it went
+            if (move->running.isEmpty() && move->doneAt < listedAt)
+                m_moves.erase(move);
+            else
+                stream.sink = move->sink;
+        }
         stream.key = (binary.isEmpty() ? appName : binary).toLower();
         stream.name = appName.isEmpty() ? binary : appName;
         stream.iconName = props.value(u"application.icon_name"_s).toString();
@@ -189,6 +197,9 @@ void ChatRouter::onListed(const QByteArray &sinksJson, const QByteArray &inputsJ
         streams.last().sink = chatSink;
     }
     m_seen.intersect(present);
+    m_moves.removeIf([&](const auto &move) {
+        return !present.contains(move.key()) && move.value().running.isEmpty() && move.value().doneAt < listedAt;
+    });
     m_streams = streams;
 
     // One entry per app, for the Chat Apps dialog
@@ -314,8 +325,36 @@ void ChatRouter::moveApp(const QString &key, bool toChat)
 
 void ChatRouter::move(int index, const QString &sink)
 {
+    Move &move = m_moves[index];
+    move.sink = sink;
+    // Another move of this stream is under way: this one goes when it ends
+    if (move.running.isEmpty())
+        startMove(index, sink);
+}
+
+void ChatRouter::startMove(int index, const QString &sink)
+{
+    m_moves[index].running = sink;
     auto process = new QProcess(this);
-    connect(process, &QProcess::finished, process, &QObject::deleteLater);
+    auto ended = [this, process, index, sink]() {
+        process->deleteLater();
+        auto move = m_moves.find(index);
+        if (move == m_moves.end())
+            return;
+        move->running.clear();
+        if (move->sink != sink) {
+            startMove(index, move->sink);
+            return;
+        }
+        move->doneAt = ++m_clock;
+        // Have a look at how it went
+        m_refreshTimer.start();
+    };
+    connect(process, &QProcess::finished, this, ended);
+    connect(process, &QProcess::errorOccurred, this, [ended](QProcess::ProcessError error) {
+        if (error == QProcess::FailedToStart)
+            ended();
+    });
     process->start(u"pactl"_s, {u"move-sink-input"_s, QString::number(index), sink});
 }
 
