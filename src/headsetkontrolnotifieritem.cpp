@@ -3,6 +3,9 @@
 #include <QMenu>
 
 #include <KAboutData>
+#include <KIconLoader>
+#include <KSharedConfig>
+#include <KConfigGroup>
 #include <KLocalizedString>
 
 #include "devicewheel.h"
@@ -86,7 +89,12 @@ HeadsetKontrolNotifierItem::HeadsetKontrolNotifierItem(HeadsetKontrolApplication
 
     setTrayIcon(u"headroom"_s);
 
-    connect(HeadsetKontrolConfig::instance(), &HeadsetKontrolConfig::TrayIconStyleChanged, this, &HeadsetKontrolNotifierItem::update);
+    connect(HeadsetKontrolConfig::instance(), &HeadsetKontrolConfig::TrayIconStyleChanged, this, [this]() {
+        // Once a run is enough, however many times it's clicked
+        if (!std::exchange(m_desktopIconsRefreshed, true))
+            refreshDesktopIcons();
+        update();
+    });
     // Monochrome icons sent as pictures follow the theme's text color
     qApp->installEventFilter(this);
 }
@@ -96,6 +104,19 @@ bool HeadsetKontrolNotifierItem::eventFilter(QObject *watched, QEvent *event)
     if (watched == qApp && event->type() == QEvent::ApplicationPaletteChange && HeadsetKontrolConfig::instance()->trayIconStyle() == "monochrome"_L1)
         QTimer::singleShot(0, this, &HeadsetKontrolNotifierItem::update);
     return KStatusNotifierItem::eventFilter(watched, event);
+}
+
+// The panel, running since before Headroom's icons were installed (or with
+// only some of them there), keeps the icons it found then: asked for
+// "headroom-symbolic" when only "headroom" existed, it shows the colored icon
+// for both until it restarts. Telling the desktop that icons changed has it
+// look again. That's once for each version installed, and on picking a style.
+void HeadsetKontrolNotifierItem::refreshDesktopIcons()
+{
+    if (PackageFormat::isSelfContained())
+        return;
+    KIconLoader::emitChange(KIconLoader::Panel);
+    KSharedConfig::openStateConfig()->group(u"Tray"_s).writeEntry("IconsRefreshedFor", QCoreApplication::applicationVersion());
 }
 
 // The tray draws icons by name from the system icon theme. Before Headroom is
@@ -109,6 +130,8 @@ void HeadsetKontrolNotifierItem::setTrayIcon(const QString &iconName)
     // An AppImage's or Flatpak's icons are only visible from inside it
     for (const auto &dir : {u"apps"_s, u"status"_s}) {
         if (!PackageFormat::isSelfContained() && !QStandardPaths::locate(QStandardPaths::GenericDataLocation, u"icons/hicolor/scalable/%1/%2.svg"_s.arg(dir, name)).isEmpty()) {
+            if (KSharedConfig::openStateConfig()->group(u"Tray"_s).readEntry("IconsRefreshedFor") != QCoreApplication::applicationVersion())
+                refreshDesktopIcons();
             setIconByName(name);
             return;
         }

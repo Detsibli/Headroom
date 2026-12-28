@@ -26,6 +26,9 @@ protected:
 
 private:
     void setTrayIcon(const QString &iconName);
+    void refreshDesktopIcons();
+    // Refreshed already this run, on picking a style
+    bool m_desktopIconsRefreshed = false;
     HeadsetKontrolApplication *m_parent;
     HeadsetControlDevice *m_primaryDevice = nullptr;
 

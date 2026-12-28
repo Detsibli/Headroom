@@ -73,6 +73,8 @@ private Q_SLOTS:
         auto bus = QDBusConnection::sessionBus();
         QVERIFY(bus.registerObject(u"/StatusNotifierWatcher"_s, &m_watcher, QDBusConnection::ExportAllContents));
         QVERIFY(bus.registerService(u"org.kde.StatusNotifierWatcher"_s));
+        // KDE's "icons changed", which has the panel look up icons again
+        QVERIFY(bus.connect(QString(), u"/KIconLoader"_s, u"org.kde.KIconLoader"_s, u"iconChanged"_s, this, SLOT(onIconsChanged())));
         auto config = HeadsetKontrolConfig::instance();
         config->setTrayIconStyle(u"colored"_s);
         config->setRunInBackground(false);
@@ -80,6 +82,8 @@ private Q_SLOTS:
         config->setRunInBackground(true);
         QTRY_VERIFY(tray());
         QTRY_VERIFY(!m_watcher.item.isEmpty());
+        QTest::qWait(200);
+        m_iconsChangedAtStart = m_iconsChanged;
     }
 
     void startsColored()
@@ -95,6 +99,10 @@ private Q_SLOTS:
         QTRY_VERIFY(snapshot() != m_colored);
         const QString monochrome = snapshot();
         QVERIFY2(monochrome.startsWith(u"picture:"_s) || monochrome.endsWith(u"-symbolic"_s), qPrintable(monochrome));
+        // A panel that looked for these icons before they were installed keeps
+        // what it found then, the colored icon for both: picking a style has it look again
+        if (!monochrome.startsWith(u"picture:"_s))
+            QTRY_COMPARE(m_iconsChanged, m_iconsChangedAtStart + 1);
     }
 
     void andBack()
@@ -112,6 +120,8 @@ private Q_SLOTS:
             HeadsetKontrolConfig::instance()->setTrayIconStyle(i % 2 ? u"colored"_s : u"monochrome"_s);
         QVERIFY2(timer.elapsed() < 2000, qPrintable(u"took %1 ms"_s.arg(timer.elapsed())));
         QTRY_COMPARE(snapshot(), m_colored);
+        // Once a run is enough: not every program reloading its icons at each click
+        QVERIFY(m_iconsChanged <= m_iconsChangedAtStart + 1);
     }
 
     void tellsThePanel()
@@ -192,9 +202,15 @@ public Q_SLOTS:
     {
         ++m_newIcons;
     }
+    void onIconsChanged()
+    {
+        ++m_iconsChanged;
+    }
 
 private:
     int m_newIcons = 0;
+    int m_iconsChanged = 0;
+    int m_iconsChangedAtStart = 0;
 
     KStatusNotifierItem *tray() const
     {
