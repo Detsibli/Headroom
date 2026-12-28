@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
-# Starts a release: sets the version, commits and tags it. Pushing the tag
-# makes GitHub build the packages and publish the release.
+# Starts a release: sets the version, commits and tags it. Pushing it makes
+# GitHub build the packages and publish the release (a push to main with a
+# version that has no release yet does that too, tag or not).
 #   tools/release.sh 1.1.0
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.."

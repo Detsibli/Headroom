@@ -131,8 +131,13 @@ def subscribe():
         return ({i["index"] for i in state.get("inputs", [])}, {s["index"] for s in state.get("sinks", [])})
 
     inputs, sinks = snapshot()
+    parent = os.getppid()
     while True:
         time.sleep(0.05)
+        # The program under test is gone (a test that crashed or never quit):
+        # don't stay behind, polling forever
+        if os.getppid() != parent:
+            return 0
         new_inputs, new_sinks = snapshot()
         for kind, old, new in (("sink-input", inputs, new_inputs), ("sink", sinks, new_sinks)):
             for index in sorted(new - old):

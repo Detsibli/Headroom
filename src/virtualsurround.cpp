@@ -600,6 +600,14 @@ void VirtualSurround::setDefaultSink(const QString &sink, int attempts, std::fun
         if (done)
             done(ok);
     });
+    // No pactl at all: finished never comes
+    connect(process, &QProcess::errorOccurred, this, [process, done](QProcess::ProcessError error) {
+        if (error != QProcess::FailedToStart)
+            return;
+        process->deleteLater();
+        if (done)
+            done(false);
+    });
     process->start(u"pactl"_s, {u"set-default-sink"_s, sink});
 }
 

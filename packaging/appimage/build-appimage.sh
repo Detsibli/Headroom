@@ -32,6 +32,15 @@ export QMAKE=qmake6
 # The QML imports to bundle are read from Headroom's QML files
 export QML_SOURCES_PATHS="$source/src/contents/ui"
 export EXTRA_QT_MODULES="svg"
+# Besides X11 (linuxdeploy's only one by default): native Wayland, so it doesn't
+# need XWayland, and offscreen, for running it without a display (CI, --version)
+extra_platforms=()
+for plugin in "$qtplugins"/platforms/libqwayland*.so "$qtplugins/platforms/libqoffscreen.so"; do
+    [ -f "$plugin" ] && extra_platforms+=("$(basename "$plugin")")
+done
+EXTRA_PLATFORM_PLUGINS=$(IFS=';'; echo "${extra_platforms[*]}")
+export EXTRA_PLATFORM_PLUGINS
+echo "Extra platform plugins: $EXTRA_PLATFORM_PLUGINS"
 
 linuxdeploy-x86_64.AppImage --appdir "$appdir" \
     --desktop-file "$appdir/usr/share/applications/io.github.detsibli.Headroom.desktop" \
@@ -41,10 +50,23 @@ linuxdeploy-x86_64.AppImage --appdir "$appdir" \
     --plugin qt
 
 # The settings portal's Qt theme, for light and dark mode (see headroom-hook.sh)
+extra=()
 if [ -f "$qtplugins/platformthemes/libqxdgdesktopportal.so" ]; then
     mkdir -p "$appdir/usr/plugins/platformthemes"
     cp "$qtplugins/platformthemes/libqxdgdesktopportal.so" "$appdir/usr/plugins/platformthemes/"
+    extra+=(--deploy-deps-only "$appdir/usr/plugins/platformthemes")
 fi
+# What the Wayland plugin loads: window decorations, shell protocols, GPU buffers
+for dir in wayland-shell-integration wayland-decoration-client wayland-graphics-integration-client; do
+    if [ -d "$qtplugins/$dir" ] && [ ! -d "$appdir/usr/plugins/$dir" ]; then
+        cp -r "$qtplugins/$dir" "$appdir/usr/plugins/"
+        extra+=(--deploy-deps-only "$appdir/usr/plugins/$dir")
+    fi
+done
+for platform in xcb ${extra_platforms[@]+"${extra_platforms[@]}"}; do
+    case "$platform" in xcb) platform=libqxcb.so ;; esac
+    [ -f "$appdir/usr/plugins/platforms/$platform" ] || echo "::warning::$platform wasn't bundled"
+done
 
 # AppImageUpdate and app stores find new versions on the GitHub releases
 if [ -n "$repository" ]; then
@@ -52,9 +74,7 @@ if [ -n "$repository" ]; then
     export UPDATE_INFORMATION="$LDAI_UPDATE_INFORMATION"
 fi
 export LINUXDEPLOY_OUTPUT_VERSION="$version"
-extra=()
-[ -d "$appdir/usr/plugins/platformthemes" ] && extra=(--deploy-deps-only "$appdir/usr/plugins/platformthemes")
-linuxdeploy-x86_64.AppImage --appdir "$appdir" "${extra[@]}" --output appimage
+linuxdeploy-x86_64.AppImage --appdir "$appdir" ${extra[@]+"${extra[@]}"} --output appimage
 
 # The same files as a plain folder, started with its AppRun
 tar -C "$work" --transform "s|^AppDir|headroom-$version|" -czf "headroom-$version-x86_64.tar.gz" AppDir

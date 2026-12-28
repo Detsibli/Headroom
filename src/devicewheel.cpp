@@ -351,8 +351,11 @@ void DeviceWheel::writeOutputs(bool switching)
     const QString gameTarget = throughSurround ? surround->sinkName() : headsetOutput;
     const QByteArray config = buildConfig(headsetOutput, gameTarget, throughSurround).toUtf8();
 
+    // Busy until it's the default, so a quick switch back waits for this message
     auto makeDefault = [this]() {
+        setBusy(true);
         VirtualSurround::instance()->setDefaultSink(gameSinkName(), 10, guarded(this, [this](bool ok) {
+            setBusy(false);
             if (ok)
                 Q_EMIT infoMessage(i18nc("@info", "The wheel is now a Game/Chat dial. Set your voice chat app's output to \"%1\".", chatName()));
             else

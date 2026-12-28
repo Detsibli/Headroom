@@ -1,4 +1,5 @@
 #include <QDebug>
+#include <QFileInfo>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
@@ -255,6 +256,16 @@ void HeadsetControl::run()
         m_delayedQueue.clear();
     }
 
+#ifdef HEADROOM_TESTING
+    // The tests must never reach a real headset: only the fake may run
+    {
+        const QString program = HeadsetKontrolConfig::instance()->executablePath();
+        const bool fake = program.startsWith(QStringLiteral(HEADROOM_FAKEBIN_DIR) + u'/')
+            || program.startsWith(QStringLiteral(HEADROOM_SOURCE_DIR) + u"/autotests/"_s);
+        if (QFileInfo::exists(program) && !fake)
+            qFatal("Test build: refusing to run %s, a real HeadsetControl", qPrintable(program));
+    }
+#endif
     m_queue->addProcess(HeadsetKontrolConfig::instance()->executablePath(), argsList);
     m_queue->start();
 }

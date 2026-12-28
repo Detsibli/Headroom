@@ -192,7 +192,10 @@ build_package() {
             run_in "$BUILD" cpack -G RPM
             package=$(ls -t "$BUILD"/headroom-*.rpm 2>/dev/null | head -n1 || true) ;;
         arch)
-            [ "$(id -u)" != 0 ] || die "makepkg won't run as root: run this as your own user."
+            if [ "$(id -u)" = 0 ]; then
+                [ "$dry_run" = 1 ] || die "makepkg won't run as root: run this as your own user."
+                warn "makepkg won't run as root: run this as your own user."
+            fi
             local version work
             version=$(project_version)
             work="$BUILD/arch"

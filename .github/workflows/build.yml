@@ -1,5 +1,6 @@
-# Builds every Headroom package on each push and pull request. A tag like v1.2.0
-# (tools/release.sh makes one) also publishes them as a GitHub release.
+# Builds every Headroom package on each push and pull request. A push to main
+# whose version (in CMakeLists.txt) has no release yet also publishes them as a
+# GitHub release, tagged v<version>: bump the version (tools/release.sh) to release.
 name: Build
 
 on:
@@ -21,11 +22,12 @@ jobs:
         # sanitizers: AddressSanitizer and UndefinedBehaviorSanitizer catch use after
         # free and uninitialized values that only crash now and then
         variant: [plain, sanitizers]
-    # Privileged (it sees the host's devices) with its kernel modules, for the
-    # wheel test's pretend input device (/dev/uinput); without it, that one test is skipped
+    # Privileged, with the host's /dev and kernel modules, for the wheel test's
+    # pretend input device: /dev/uinput makes it, and its /dev/input/event* node
+    # only shows up through the host's /dev. Without them, that one test is skipped
     container:
       image: ubuntu:26.04
-      options: --privileged -v /lib/modules:/lib/modules:ro
+      options: --privileged -v /dev:/dev -v /lib/modules:/lib/modules:ro
     env:
       DEBIAN_FRONTEND: noninteractive
     steps:
@@ -95,7 +97,7 @@ jobs:
           apt-get install -y \
             build-essential cmake git gettext patch file curl dpkg-dev ca-certificates libhidapi-dev \
             extra-cmake-modules qt6-base-dev qt6-declarative-dev qt6-declarative-dev-tools qmake6 \
-            qt6-svg-plugins qt6-xdgdesktopportal-platformtheme \
+            qt6-svg-plugins qt6-xdgdesktopportal-platformtheme qt6-wayland libxcb-cursor0 \
             libkirigami-dev kirigami-addons-dev \
             libkf6i18n-dev libkf6coreaddons-dev libkf6config-dev libkf6dbusaddons-dev \
             libkf6notifications-dev libkf6iconthemes-dev libkf6statusnotifieritem-dev \
@@ -287,42 +289,76 @@ jobs:
 
   release:
     name: Publish the release
+    # On main: whenever the version in CMakeLists.txt has no release yet, this commit
+    # becomes it (tagged v<version>). A pushed v* tag publishes that tag.
     # The tests, the .debs and the source are a must; any other format that failed is left out
-    if: ${{ !cancelled() && startsWith(github.ref, 'refs/tags/v') && needs.test.result == 'success' && needs.ubuntu.result == 'success' && needs.source.result == 'success' }}
+    if: >-
+      ${{ !cancelled()
+          && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+          && (startsWith(github.ref, 'refs/tags/v') || github.ref == 'refs/heads/main')
+          && needs.test.result == 'success' && needs.ubuntu.result == 'success' && needs.source.result == 'success' }}
     needs: [test, ubuntu, fedora, arch, flatpak, source]
     runs-on: ubuntu-latest
     permissions:
       contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@v7
 
+      - name: Is this a new version?
+        id: plan
+        run: |
+          version=$(sed -n 's/^project(Headroom VERSION \([0-9.]*\).*/\1/p' CMakeLists.txt)
+          tag="v$version"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          if gh release view "$tag" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
+            echo "Headroom $version is already released; bump the version in CMakeLists.txt (tools/release.sh) for a new one."
+            echo "publish=false" >> "$GITHUB_OUTPUT"
+          elif [ "$GITHUB_REF_TYPE" != tag ] && git ls-remote --exit-code --tags origin "refs/tags/$tag" > /dev/null; then
+            # Its tag was pushed too: the run for the tag publishes it
+            echo "Tag $tag exists; its own run publishes it."
+            echo "publish=false" >> "$GITHUB_OUTPUT"
+          else
+            if ! grep -q "<release version=\"$version\"" io.github.detsibli.Headroom.metainfo.xml; then
+              echo "::warning::io.github.detsibli.Headroom.metainfo.xml has no <release> for $version; software centers won't show its notes."
+            fi
+            echo "Publishing Headroom $version as $tag"
+            echo "publish=true" >> "$GITHUB_OUTPUT"
+          fi
+
       - uses: actions/download-artifact@v8
+        if: steps.plan.outputs.publish == 'true'
         with:
           path: dist
           merge-multiple: true
 
-      - name: Make the AUR PKGBUILD for this release
-        # A nice extra: the release goes out without it
+      - name: Publish
+        if: steps.plan.outputs.publish == 'true'
+        run: |
+          version="${{ steps.plan.outputs.version }}"
+          cd dist
+          ls -l
+          sha256sum * > SHA256SUMS
+          sed "s/@VERSION@/$version/g" ../packaging/release-notes.md > ../notes.md
+          # Makes the tag on this commit when it isn't there yet
+          gh release create "${{ steps.plan.outputs.tag }}" --repo "$GITHUB_REPOSITORY" \
+            --target "$GITHUB_SHA" --title "Headroom $version" \
+            --notes-file ../notes.md --generate-notes ./*
+
+      - name: Add the AUR PKGBUILD
+        # A nice extra: the release is out without it
+        if: steps.plan.outputs.publish == 'true'
         continue-on-error: true
         run: |
-          version="${GITHUB_REF_NAME#v}"
-          curl -fsSL --retry 3 -o source.tar.gz "https://github.com/$GITHUB_REPOSITORY/archive/refs/tags/$GITHUB_REF_NAME.tar.gz"
+          version="${{ steps.plan.outputs.version }}"
+          tag="${{ steps.plan.outputs.tag }}"
+          curl -fsSL --retry 5 --retry-all-errors -o source.tar.gz "https://github.com/$GITHUB_REPOSITORY/archive/refs/tags/$tag.tar.gz"
           sum=$(sha256sum source.tar.gz | cut -d' ' -f1)
           sed -e "s/^pkgver=.*/pkgver=$version/" \
               -e "s/^pkgrel=.*/pkgrel=1/" \
               -e "s|^url=.*|url=\"https://github.com/$GITHUB_REPOSITORY\"|" \
               -e "s/^sha256sums=('SKIP'/sha256sums=('$sum'/" \
-              packaging/arch/PKGBUILD > dist/PKGBUILD
-
-      - name: Publish
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          version="${GITHUB_REF_NAME#v}"
-          cd dist
-          ls -l
-          sha256sum * > SHA256SUMS
-          sed "s/@VERSION@/$version/g" ../packaging/release-notes.md > ../notes.md
-          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" \
-            --title "Headroom $version" --notes-file ../notes.md --generate-notes \
-            ./*
+              packaging/arch/PKGBUILD > PKGBUILD
+          gh release upload "$tag" PKGBUILD --repo "$GITHUB_REPOSITORY"

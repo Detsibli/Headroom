@@ -63,6 +63,9 @@ void writeConfig()
 {
     KConfig config(TestEnv::configHome() + u"/headroomrc"_s, KConfig::SimpleConfig);
     config.group(u"UserInterface"_s).writeEntry("SetupDone", true);
+    // The program is the real one: tell it where the fake HeadsetControl is, so it
+    // never finds a real one (PATH, or the one installed with Headroom)
+    config.group(u"HeadsetControl"_s).writeEntry("ExecutablePath", QString(QStringLiteral(HEADROOM_FAKEBIN_DIR) + u"/headsetcontrol"_s));
     auto profiles = config.group(u"Profiles"_s);
     profiles.writeEntry("Order", QStringList{u"Profile-gaming"_s, u"Profile-calls"_s, u"Profile-night"_s});
     auto gaming = profiles.group(u"Profile-gaming"_s);

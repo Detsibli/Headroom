@@ -56,6 +56,7 @@ HeadsetKontrolConfig::HeadsetKontrolConfig(QObject *parent)
 
     if (executablePath().isEmpty()) {
         QTimer::singleShot(0, this, [&]() {
+#ifndef HEADROOM_TESTING // the tests only ever use the fake, wherever a real one is installed
             // The HeadsetControl next to Headroom: in an AppImage, a Flatpak or the portable tarball
             const QFileInfo besideApp(QCoreApplication::applicationDirPath() + u"/headsetcontrol"_s);
             if (besideApp.isFile() && besideApp.isExecutable()) {
@@ -72,8 +73,13 @@ HeadsetKontrolConfig::HeadsetKontrolConfig(QObject *parent)
                 return;
             }
 #endif
+#endif
             qInfo() << i18nc("@info:shell", "Empty HeadsetControl executable path. Attempting to auto-detect...");
+#ifdef HEADROOM_TESTING
+            const QString pathsString = QStringLiteral(HEADROOM_FAKEBIN_DIR);
+#else
             auto pathsString = qEnvironmentVariable("PATH");
+#endif
             if (pathsString.isEmpty()) {
                 qInfo() << i18nc("@info:shell", "PATH environment variable is empty. Cannot auto-detect HeadsetControl executable path.");
             }
